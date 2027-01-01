@@ -13,7 +13,7 @@ namespace YinSi;
 internal enum Outcome
 {
     Ok=0, Cancelled=10, NotElevated, Offline, Already, Adapter,
-    Install, Local, Write, Probe, Recovery, Cleanup, Storage, Busy, NotPackaged, Unknown
+    Install, Local, Write, Probe, Recovery, Cleanup, Storage, Busy, NotPackaged, Unknown, Update, Reverted
 }
 
 internal static class GlobalDns
@@ -38,7 +38,7 @@ internal static class GlobalDns
         return saved;
     }
 
-    internal static async Task<Outcome> Request(bool enable)
+    internal static async Task<Outcome> Request(bool enable,bool update=false)
     {
         try
         {
@@ -46,7 +46,7 @@ internal static class GlobalDns
             {
                 UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory,
                 WindowStyle=ProcessWindowStyle.Hidden,
-                Arguments=enable?"--enable-dns":"--restore-dns"
+                Arguments=update?"--update-dns "+WindowsIdentity.GetCurrent().User!.Value:enable?"--enable-dns":"--restore-dns"
             };
             using var proc=await Task.Run(()=>Process.Start(start));
             if(proc==null)return Outcome.Cancelled;
@@ -61,6 +61,8 @@ internal static class GlobalDns
         Outcome.Cancelled=>"已取消 Windows 授权，网络设置保持原样。",
         Outcome.NotElevated=>"需要管理员同意才能更改网络。请从原来的 Windows 账号启动。",
         Outcome.Offline=>"无法确认私人服务器可用。请检查联网状态和账号配对。",
+        Outcome.Update=>"未更新服务，请重新检测。若曾中断升级，请恢复原网络后重新开启。",
+        Outcome.Reverted=>"更新验证未通过，已重新启动原服务。请重新检测。",
         Outcome.Already=>"已有一份网络备份。请先恢复原网络，再重新开启。",
         Outcome.Adapter=>"需要单一活动的 Wi-Fi 或有线网卡。请先断开 VPN 并检查网络设置。",
         Outcome.Install=>"无法启动本机服务。请检查 53 端口占用和 Windows 服务权限。",
@@ -75,7 +77,7 @@ internal static class GlobalDns
         _=>"未完成本次操作。请重新检测，如果提示恢复，请先恢复原网络。"
     };
 
-    internal static async Task<bool> VerifyWindows(Resolver server,CancellationToken ct)
+    internal static async Task<bool> VerifyWindows(Resolver server,CancellationToken ct,Action<string>? via=null)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(12));
@@ -85,7 +87,9 @@ internal static class GlobalDns
         // name at our private resolver proves that the system query went there.
         try { await Dns.GetHostAddressesAsync("p-"+nonce+".example.org.",AddressFamily.InterNetwork,t); }
         catch(SocketException){}
-        if(!await server.Seen(nonce,t))return false;
+        var path=await server.ReceivedBy(nonce,t);
+        if(path==null)return false;
+        via?.Invoke(path);
         return (await Dns.GetHostAddressesAsync("example.org.",AddressFamily.InterNetwork,t)).Length>0;
     }
 
@@ -209,6 +213,7 @@ internal sealed class WindowsPlatform : IDnsPlatform,IDisposable
     {
         using var key=Registry.LocalMachine.OpenSubKey(GlobalDns.RegistryPath,true);
         key!.DeleteValue("Backup",false);
+        key.DeleteValue("RelayVersion",false);
         key.Flush();
     }
     public async Task CheckRemote()

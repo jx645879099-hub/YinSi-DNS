@@ -14,9 +14,18 @@ public partial class PairWindow : Window
     private CancellationTokenSource? pending;
     private bool closed;
 
-    public PairWindow()
+    internal DohEndpoint? Selected {get; private set;}
+    readonly bool backup;
+    public PairWindow(bool backup=false)
     {
         InitializeComponent();
+        this.backup=backup;
+        if(backup)
+        {
+            Title="配对备用 DNS 服务器";
+            VerifyButton.Content="验证并选择";
+            Notice.Text="备用服务器在主服务器故障时会收到查询。请选择你信任的另一台服务器。返回网络选项并保存后才会生效。";
+        }
         MaxHeight = SystemParameters.WorkArea.Height;
         Closed += (_, _) =>
         {
@@ -86,7 +95,8 @@ public partial class PairWindow : Window
         try
         {
             using var resolver = new Resolver(endpoint);
-            await resolver.MeasureAsync(true, ct);
+            if(!(await resolver.MeasureAsync(true, ct)).HasStats)
+                throw new InvalidOperationException();
             ct.ThrowIfCancellationRequested();
             Notice.Text = "正在验证配对接口…";
             bool unexpected = await resolver.Seen(Guid.NewGuid().ToString("N"), ct);
@@ -98,7 +108,8 @@ public partial class PairWindow : Window
                 return;
             }
             saving = true;
-            endpoint.Save();
+            if(!backup)endpoint.Save();
+            Selected=endpoint;
             DialogResult = true;
         }
         catch (OperationCanceledException)
@@ -118,7 +129,7 @@ public partial class PairWindow : Window
             if (!closed)
             {
                 Fields.IsEnabled = VerifyButton.IsEnabled = true;
-                VerifyButton.Content = "验证并保存";
+                VerifyButton.Content = backup?"验证并选择":"验证并保存";
                 Progress.Visibility = Visibility.Hidden;
             }
         }

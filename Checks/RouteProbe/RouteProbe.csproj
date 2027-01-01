@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefineConstants>$(DefineConstants);LAN_PROBE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="[8.0.1]" />
+    <Compile Include="../../Desktop/DohEndpoint.cs" Link="DohEndpoint.cs" />
+    <Compile Include="../../Desktop/DnsAnswerCache.cs" Link="DnsAnswerCache.cs" />
+    <Compile Include="../../Desktop/DnsRelay.cs" Link="DnsRelay.cs" />
+    <Compile Include="../../Desktop/LanDns.cs" Link="LanDns.cs" />
+    <Compile Include="../../Desktop/RelayPolicy.cs" Link="RelayPolicy.cs" />
+  </ItemGroup>
+</Project>

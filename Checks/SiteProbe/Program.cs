@@ -25,13 +25,24 @@ response["fromDiskCache"]=true;
 Check(SiteChrome.ReadHandshake(response,url,false)==null,"reject cached response");
 response["fromDiskCache"]=false;response["securityState"]="insecure";
 Check(SiteChrome.ReadHandshake(response,url,false)==null,"reject invalid TLS");
-if(!args.Contains("--live"))return;
+var adapter=Guid.NewGuid();
+var ticket=new SitePrecheck("example.org",adapter,true,1000);
+Check(ticket.Current("example.org",adapter,1020),"fresh DNS precheck");
+Check(!ticket.Current("www.example.org",adapter,1020),"reject a different host");
+Check(!ticket.Current("example.org",Guid.NewGuid(),1020),"reject a different adapter");
+Check(!ticket.Current("example.org",adapter,121001),"reject expired precheck");
+Check(!ticket.Current("example.org",adapter,999),"reject backwards clock");
+if(!args.Contains("--live") && !args.Contains("--precheck"))return;
 Check(SiteCheck.IsProtected(),"protected connection");
 using var server=new Resolver();
 foreach(string host in new[]{"crypto.cloudflare.com","www.cloudflare.com"})
 {
-    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(36));
-    var result=await SiteCheck.Run(host,server,Console.WriteLine,deadline.Token);
+    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(65));
+    var pre=await SiteCheck.Precheck(host,server,Console.WriteLine,deadline.Token);
+    Check(pre.Host==host,"DNS-only precheck");
+    Console.WriteLine($"{host} DNS={pre.OffersEch}");
+    if(!args.Contains("--live"))continue;
+    var result=await SiteCheck.Connect(host,pre,server,Console.WriteLine,deadline.Token);
     Console.WriteLine($"{host} DNS={result.OffersEch}, handshake={result.Handshake}, notice={result.Notice}");
     Check(result.Handshake?.Ech!=null,"Chrome TLS and ECH evidence");
 }

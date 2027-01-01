@@ -6,6 +6,11 @@ namespace YinSi;
 
 internal sealed class SiteCheckError(string reason):Exception(reason);
 internal sealed record SiteResult(bool? OffersEch,SiteHandshake? Handshake,string? Notice,bool ClientVerified=false);
+internal sealed record SitePrecheck(string Host,Guid Adapter,bool? OffersEch,long CheckedAt)
+{
+    internal bool Current(string host,Guid adapter,long now) =>
+        Host==host && Adapter==adapter && now-CheckedAt is >=0 and <=120_000;
+}
 
 internal static class SiteAddress
 {
@@ -46,14 +51,20 @@ internal static class SiteAddress
 
 internal static class SiteCheck
 {
-    internal static bool IsProtected()
+    static Guid? ProtectedAdapter()
     {
-        try{return GlobalDns.Read() is {} saved && MachineService.Running && AdapterDns.Matches(saved);}
-        catch{return false;}
+        try{return GlobalDns.Read() is {} saved && MachineService.Running && AdapterDns.Matches(saved)?saved.Id:null;}
+        catch{return null;}
     }
-    static void Guard()
+    internal static bool IsProtected()=>ProtectedAdapter()!=null;
+    static Guid Guard(CancellationToken ct,Guid? expected=null)
     {
-        if(!IsProtected())throw new SiteCheckError("当前网卡的保护未生效或网络已变化，请回到主面板重新检测。");
+        ct.ThrowIfCancellationRequested();
+        var id=ProtectedAdapter();
+        if(!id.HasValue || expected!=null && id!=expected)
+            throw new SiteCheckError("当前网卡的保护未生效或网络已变化，请回到主面板重新检测。");
+        ct.ThrowIfCancellationRequested();
+        return id.Value;
     }
     static bool Isolated()
     {
@@ -66,17 +77,37 @@ internal static class SiteCheck
         }
         return true;
     }
-    internal static async Task<SiteResult> Run(string host,Resolver server,Action<string> progress,CancellationToken ct)
+    static async Task Verify(Resolver server,Guid adapter,Action<string> progress,CancellationToken ct)
     {
-        if(SiteAddress.Parse(host)!=host)throw new SiteCheckError("请填写一个公开网站的域名。");
-        Guard();
         progress("正在验证 Windows 加密查询…");
         if(!await GlobalDns.VerifyWindows(server,ct))throw new SiteCheckError("系统查址未通过验证，未连接目标网站。");
-        ct.ThrowIfCancellationRequested();
-        Guard();
+        Guard(ct,adapter);
+    }
+
+    // Step one is intentionally DNS-only. The resolver receives the host name;
+    // no request to the site's address and no browser launch take place here.
+    internal static async Task<SitePrecheck> Precheck(string host,Resolver server,Action<string> progress,CancellationToken ct)
+    {
+        if(SiteAddress.Parse(host)!=host)throw new SiteCheckError("请填写一个公开网站的域名。");
+        if(server.Policy.Local is {} lan && LanDns.Matches(lan,host))throw new SiteCheckError("这是已指定的内网域名，不进行公网检测。");
+        var adapter=Guard(ct);
+        await Verify(server,adapter,progress,ct);
         progress("正在查询网站的 ECH 配置…");
         var offer=await SiteDns.OffersEchAsync(host,ct);
-        ct.ThrowIfCancellationRequested();
+        Guard(ct,adapter);
+        return new(host,adapter,offer,Environment.TickCount64);
+    }
+
+    // Only an explicit second action in the UI may request this connection.
+    internal static async Task<SiteResult> Connect(string host,SitePrecheck precheck,Resolver server,Action<string> progress,CancellationToken ct)
+    {
+        if(SiteAddress.Parse(host)!=host)throw new SiteCheckError("请填写一个公开网站的域名。");
+        if(server.Policy.Local is {} lan && LanDns.Matches(lan,host))throw new SiteCheckError("这是已指定的内网域名，不进行公网检测。");
+        var adapter=Guard(ct,precheck.Adapter);
+        if(!precheck.Current(host,adapter,Environment.TickCount64))
+            throw new SiteCheckError("预检已过期或域名有变化，请重新进行 DNS 预检。");
+        await Verify(server,adapter,progress,ct);
+        var offer=precheck.OffersEch;
         if(!Isolated())return new(offer,null,"请以普通用户身份使用可独立启动的 Chrome。暂未访问网站。");
         try
         {
@@ -86,17 +117,17 @@ internal static class SiteCheck
         }
         catch(SocketException){return new(offer,null,"没有查到可用的公网地址，未连接网站。");}
 
+        Guard(ct,adapter);
         progress("正在核对临时 Chrome 的查询回执…");
         bool arrived=false;
         try
         {
             var answer=await SiteChrome.TestAsync(host,async (id,token)=>{
                 arrived=await server.Seen(id,token);
-                Guard();
+                Guard(token,adapter);
                 return arrived;
             },progress,ct);
-            ct.ThrowIfCancellationRequested();
-            Guard();
+            Guard(ct,adapter);
             return new(offer,answer,answer==null?"没有取得主站的有效 TLS 数据。连接失败、证书异常或浏览器限制均可能导致此结果。":null,arrived);
         }
         catch(SiteCheckError){throw;}

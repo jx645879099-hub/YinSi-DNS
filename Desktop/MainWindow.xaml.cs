@@ -19,6 +19,9 @@ public partial class MainWindow : Window
     readonly bool background;
     readonly Options options;
     Resolver? server;
+    ProbeHistory history=new();
+    bool serviceUp, needsUpdate, noStats, counterBackup;
+    string verifiedRoute="",failure="";
     readonly Stopwatch clock=Stopwatch.StartNew();
     readonly CancellationTokenSource lifetime=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
@@ -68,6 +71,16 @@ public partial class MainWindow : Window
                 await Task.WhenAll(RefreshNetwork(),Inspect(true));
                 UpdateScreen();
                 SnapshotUi("main");
+                // Never capture an actual intranet suffix or address.
+                var empty=new RelayPolicy(new DohEndpoint("dns.example.com","192.0.2.1",8443,new string('0',64)));
+                var net=new RelayWindow(empty,active,needsUpdate){ShowInTaskbar=false,ShowActivated=false,Opacity=0};
+                net.Show();net.UpdateLayout();
+                var page=(FrameworkElement)net.Content;
+                var render=new RenderTargetBitmap((int)page.ActualWidth,(int)page.ActualHeight,96,96,PixelFormats.Pbgra32);
+                render.Render(page);
+                var screen=new PngBitmapEncoder();screen.Frames.Add(BitmapFrame.Create(render));
+                using(var stream=File.Create("ui-network.png"))screen.Save(stream);
+                net.Close();
                 var pairing=new PairWindow { ShowInTaskbar=false,ShowActivated=false,Opacity=0 };
                 pairing.Show();pairing.UpdateLayout();
                 var content=(FrameworkElement)pairing.Content;
@@ -127,7 +140,7 @@ public partial class MainWindow : Window
             if(quitting || busy)return;
             site?.NetworkChanged();
             int id=++generation;
-            windowsOk=matched=false;ClearChrome();prevNetwork=-1;
+            measuring=false;windowsOk=matched=false;ClearChrome();prevNetwork=-1;history=new();verifiedRoute="";
             UpdateScreen();
             await Task.Delay(1300);
             if(id==generation && !busy && !quitting)await Recheck();
@@ -152,7 +165,7 @@ public partial class MainWindow : Window
         trafficSamples.Enqueue(delta);
         if(trafficSamples.Count>31)trafficSamples.Dequeue();
         if(IsVisible)Plot();
-        if(seconds%15==0 && !busy && !chromeBusy && (active||IsVisible))_=Inspect(seconds%60==0);
+        if(seconds%15==0 && !measuring && !busy && !chromeBusy && (active||IsVisible))_=Inspect(seconds%60==0);
         if(seconds%180==0 && (active||IsVisible))_=RefreshNetwork();
     }
     void Plot()
@@ -218,50 +231,76 @@ public partial class MainWindow : Window
         int seq=++generation;
         bool before=Ready;
         bool previous=active;
+        bool testDns=full||!online;
+        bool attempted=false;
         measuring=true;
         active=GlobalDns.HasBackup;
         if(!active || previous!=active){matched=windowsOk=false;ClearChrome();}
         UpdateScreen();
         try
         {
-            bool configured=false;
+            bool configured=false, running=false;
             if(active)
             {
                 configured=await Task.Run(()=>
                 {
-                    try{return GlobalDns.Read() is {} snapshot && MachineService.Running && AdapterDns.Matches(snapshot);}
+                    try{running=MachineService.Running;return running && GlobalDns.Read() is {} snapshot && AdapterDns.Matches(snapshot);}
                     catch{return false;}
                 });
             }
             if(seq!=generation || quitting)return;
             matched=configured;
+            serviceUp=running;
+            needsUpdate=running && server!=null && MachineService.NeedsUpdate(server.Policy);
             if(!matched)windowsOk=false;
             bool? chrome=RegularChrome.CustomDns;
             if(custom!=chrome)ClearChrome();
             custom=chrome;
             if(server==null)throw new InvalidDataException();
-            var snapshot=await server.MeasureAsync(full||!online,lifetime.Token);
+            attempted=testDns;
+            var snapshot=await server.MeasureAsync(testDns,lifetime.Token);
             if(seq!=generation || quitting)return;
-            if(baseBytes<0 || snapshot.Bytes<baseBytes || snapshot.Queries<baseQueries)
-            {baseBytes=snapshot.Bytes;baseQueries=snapshot.Queries;}
-            DnsTotal.Text=FormatBytes(snapshot.Bytes-baseBytes);
-            QueryCount.Text=(snapshot.Queries-baseQueries).ToString("N0")+" 次查询";
-            online=true;
-            Chip(PrivateChip,PrivateValue,PrivateDetail,$"在线  {snapshot.Millis} ms","自建服务器  ·  连接已加密",true);
+            if(snapshot.Millis is long latency){history.Add(latency);failure="";online=true;}
+            attempted=false;
+            noStats=!snapshot.HasStats;
+            if(!noStats)
+            {
+                if(baseBytes<0 || counterBackup!=snapshot.Secondary || snapshot.Bytes<baseBytes || snapshot.Queries<baseQueries)
+                {baseBytes=snapshot.Bytes;baseQueries=snapshot.Queries;}
+                counterBackup=snapshot.Secondary;
+                CounterSource.Text=(counterBackup?"备用":"主")+"服务器 · DNS 数据量";
+                DnsTotal.Text=FormatBytes(snapshot.Bytes-baseBytes);
+                QueryCount.Text=(snapshot.Queries-baseQueries).ToString("N0")+" 次查询";
+            }
+            else{DnsTotal.Text="—";QueryCount.Text="统计暂不可用";}
+            Chip(PrivateChip,PrivateValue,PrivateDetail,$"在线  {history.Millis} ms",
+                 snapshot.Secondary?"备用服务器  ·  加密自检通过":"主服务器  ·  加密自检通过",true);
             if(matched && (full || !windowsOk))
             {
                 bool answer=false;
-                try{answer=await GlobalDns.VerifyWindows(server,lifetime.Token);}catch{}
+                string via="";
+                try{answer=await GlobalDns.VerifyWindows(server,lifetime.Token,x=>via=x);}catch{}
                 if(seq!=generation || quitting)return;
-                windowsOk=answer;
+                windowsOk=answer;verifiedRoute=answer?via:"";
             }
         }
-        catch
+        catch(Exception ex)
         {
             if(seq!=generation || quitting)return;
+            if(attempted)history.Add(null);
             online=windowsOk=false;
+            failure=ex switch
+            {
+                OperationCanceledException=>"加密查址超时，请检查网络和服务器。",
+                System.Net.Http.HttpRequestException {StatusCode:System.Net.HttpStatusCode.Unauthorized or
+                    System.Net.HttpStatusCode.Forbidden}=>"服务器拒绝访问，请检查配对码。",
+                System.Net.Http.HttpRequestException {HttpRequestError:System.Net.Http.HttpRequestError.SecureConnectionError}
+                    =>"安全连接失败，请核对系统时间和服务器证书。",
+                InvalidDataException=>"返回的 DNS 数据异常，请检查服务器。",
+                _=>"无法连接加密服务器，请检查网络和配对。"
+            };
             Chip(PrivateChip,PrivateValue,PrivateDetail,server==null?"未配对":"不可用",
-                server==null?"点击上方按钮连接自己的服务器。":"检查网络或稍后重试。恢复原网络无需联网。",false);
+                server==null?"请检查配对和当前 Windows 账号。":failure,false);
         }
         finally
         {
@@ -277,8 +316,20 @@ public partial class MainWindow : Window
     }
     void Indicators()
     {
+        ProbeRate.Text=history.Rate;
+        ProbeLast.Text=history.Last is {} last?$"上次成功  {last:HH:mm:ss}    ·    仅统计查址测试":"上次成功  —";
+        ProbeAdvice.Text=server==null?"请先配对自己的服务器。":
+            !online && failure!=""?failure:
+            active&&!serviceUp?"本机后台服务未运行，请检查后重新检测。":
+            active&&!matched?"当前网卡或 DNS 已改变，请核对网络。":
+            active&&!windowsOk&&!measuring?"没有收到系统测试回执，请重新检测。":
+            needsUpdate?"点上方「升级后台服务」应用新版功能。升级前原服务仍在运行。":
+            noStats?"统计接口暂不可用。查址自检单独计算。":
+            checkedChrome&&!verified||custom==true&&!verified?"请检查 Chrome 的安全 DNS 和代理设置。":
+            verifiedRoute=="备用服务器"?"系统上次查址走了备用服务器，主服务器恢复后自动切回。":
+            "图片、视频、下载仍直连。目标 IP 可见，网站域名也可能暴露。";
         if(Ready)
-            Chip(SystemDnsChip,SystemDnsValue,SystemDnsDetail,"已验证","系统测试查询已通过本机服务送达私人服务器。",true);
+            Chip(SystemDnsChip,SystemDnsValue,SystemDnsDetail,"已验证",$"系统测试查询经本机服务送达{verifiedRoute}。",true);
         else if(active)
             Chip(SystemDnsChip,SystemDnsValue,SystemDnsDetail,measuring?"检查中":"未确认",
                 measuring?"正在核对网卡、服务和真实查询。":!matched?"网卡或服务发生变化，请重新检测或恢复原网络。":"未确认系统查询到达私人服务器。",measuring?null:false);
@@ -300,8 +351,18 @@ public partial class MainWindow : Window
             Chip(EchChip,EchValue,EchDetail,"样本未隐藏","此次测试的握手没有隐藏域名。",false);
         else
             Chip(EchChip,EchValue,EchDetail,chromeBusy?"检测中":eche=="unknown"?"暂不确定":"待验证","验证 Chrome 时测试一个样本，结果因网站而异。");
-        Chip(FallbackChip,FallbackValue,FallbackDetail,matched?"仅加密":"隐私优先",
-             "本机服务断线后不转发到普通 DNS，可能暂时打不开网站。",matched?true:null);
+        var policy=server?.Policy;
+        if(needsUpdate)
+            Chip(FallbackChip,FallbackValue,FallbackDetail,"待升级","旧服务仍在运行。升级后应用网络选项。",false);
+        else if(!matched)
+            Chip(FallbackChip,FallbackValue,FallbackDetail,"未确认","仅在当前网卡和后台服务正常时生效。");
+        else
+        {
+            bool local=policy?.Local!=null;
+            string failover=policy?.Backup!=null?"已配加密备用":"故障时不回退";
+            Chip(FallbackChip,FallbackValue,FallbackDetail,local?"内网例外":"仅加密",
+                failover+" · "+(policy?.Cache==true?"内存缓存开":"缓存关")+(local?" · 指定内网查址明文":""),!local);
+        }
     }
     void UpdateScreen()
     {
@@ -358,6 +419,8 @@ public partial class MainWindow : Window
         LockShape.Data=Geometry.Parse(ready?"M219,101 V88 C219,60 259,60 259,88 V101":"M219,101 V88 C219,60 259,60 259,87");
         ActionTitle.Text=action;
         SiteButton.IsEnabled=!busy&&!chromeBusy;
+        NetworkButton.Content=needsUpdate?"升级后台服务":"网络选项";
+        NetworkButton.IsEnabled=server!=null&&!busy&&!measuring&&!chromeBusy;
         Primary.IsEnabled=!busy&&!chromeBusy&&!measuring;
         Stop.Visibility=active?Visibility.Visible:Visibility.Collapsed;
         Stop.IsEnabled=!busy;
@@ -406,6 +469,46 @@ public partial class MainWindow : Window
         }
     }
 
+    async void NetworkClick(object s,RoutedEventArgs e)
+    {
+        if(server==null || busy || measuring || chromeBusy || quitting || qa)return;
+        if(GlobalDns.Elevated){Alert("请以普通用户身份打开面板。");return;}
+        var old=server.Policy;
+        busy=true;working="正在设置网络选项";
+        bool saved=false,applied=false,changed=false;
+        try
+        {
+            var dialog=new RelayWindow(old,active,needsUpdate){Owner=this};
+            if(dialog.ShowDialog()!=true || dialog.Selected is not {} next)return;
+            issue=null;
+            changed=next.Stamp!=old.Stamp;
+            if(!changed && !needsUpdate){Foot.Text="网络选项未改变。";return;}
+            if(GlobalDns.HasBackup!=active || (active && !MachineService.Running))
+            {issue="保护状态已变化，未保存。请重新检测后再试。";return;}
+            if(active && !MachineService.IsBundle){issue=GlobalDns.Explain(Outcome.NotPackaged);return;}
+            working=active?"正在应用网络选项":"正在保存网络选项";
+            site?.NetworkChanged();ClearChrome();UpdateScreen();
+            if(changed){next.Save();saved=true;}
+            if(active)
+            {
+                var result=await GlobalDns.Request(true,true);
+                if(result!=Outcome.Ok){issue=GlobalDns.Explain(result);return;}
+            }
+            applied=true;
+            var replacement=new Resolver(next);
+            server.Dispose();server=replacement;history=new();baseBytes=-1;
+            Foot.Text=active?"网络选项已应用。图片、视频和文件仍走原网络。":"已保存，下次开启全局保护时生效。";
+        }
+        catch{issue="无法应用网络选项，请检查账户权限及后台服务。";}
+        finally
+        {
+            if(saved&&!applied)
+                try{old.Save();}catch{issue="本机选项恢复失败，请核对网络选项和服务状态。";}
+            busy=false;
+            await Inspect(true);
+            if(issue!=null&&!quitting)Alert(issue);
+        }
+    }
     async Task ChromeTest()
     {
         if(busy||!Ready||chromeBusy||server==null)return;
@@ -466,7 +569,7 @@ public partial class MainWindow : Window
             var replacement=new Resolver();
             server?.Dispose();
             server=replacement;
-            baseBytes=-1;
+            history=new();baseBytes=-1;
             issue=null;
             Foot.Text="配对成功。点击开启全局保护才会切换网卡 DNS。";
         }

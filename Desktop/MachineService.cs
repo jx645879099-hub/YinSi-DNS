@@ -9,8 +9,8 @@ using Microsoft.Win32;
 
 namespace YinSi;
 
-// Keep the desktop and Chrome launches unelevated. Only these two fixed,
-// argument-free operations are exposed by the elevated copy.
+// Keep the desktop and Chrome launches unelevated. The elevated copy accepts
+// only fixed operations. Updates verify the calling desktop account.
 internal static class Entry
 {
     [STAThread]
@@ -23,15 +23,20 @@ internal static class Entry
             try {ServiceBase.Run(svc);}catch{return 5;}
             return 0;
         }
-        if(args is ["--enable-dns"] or ["--restore-dns"])
+        if(args is ["--enable-dns"] or ["--restore-dns"] or ["--update-dns",_])
         {
             try
             {
                 if(!GlobalDns.Elevated)return (int)Outcome.NotElevated;
                 bool enable=args[0]=="--enable-dns";
-                if(enable && !MachineService.IsBundle)return (int)Outcome.NotPackaged;
+                if(args[0]!="--restore-dns" && !MachineService.IsBundle)return (int)Outcome.NotPackaged;
                 using var mutex=new Mutex(true,@"Global\YinSiCommunityDns.Management.v2",out bool first);
                 if(!first)return (int)Outcome.Busy;
+                if(args[0]=="--update-dns")
+                {
+                    if(WindowsIdentity.GetCurrent().User?.Value!=args[1])return (int)Outcome.NotElevated;
+                    return (int)MachineService.Update().GetAwaiter().GetResult();
+                }
                 using var platform=new WindowsPlatform();
                 var op=new DnsTransaction(platform);
                 return (int)(enable?op.Enable().GetAwaiter().GetResult():op.Disable());
@@ -57,7 +62,7 @@ internal sealed class LoopbackService : ServiceBase
         try
         {
             var raw=ProtectedData.Unprotect(File.ReadAllBytes(MachineService.Key),null,DataProtectionScope.LocalMachine);
-            try {relay=new DnsRelay(DohEndpoint.Unpack(raw));}
+            try {relay=new DnsRelay(RelayPolicy.Unpack(raw));}
             finally {CryptographicOperations.ZeroMemory(raw);}
             relay.Start();
             _=relay.Completion.ContinueWith(_=>Environment.Exit(5), TaskContinuationOptions.OnlyOnFaulted);
@@ -67,7 +72,7 @@ internal sealed class LoopbackService : ServiceBase
     protected override void OnStop()=>relay?.Dispose();
 }
 
-internal static class MachineService
+internal static partial class MachineService
 {
     internal const string Name="YinSiCommunityDns";
     const string ServiceReg=@"SYSTEM\CurrentControlSet\Services\"+Name;
@@ -119,7 +124,7 @@ internal static class MachineService
         using var sc=Process.Start(start)??throw new IOException();
         if(!sc.WaitForExit(15000)||sc.ExitCode!=0)throw new IOException("Service configuration failed.");
     }
-    static void WriteKey()
+    static void WriteKey(RelayPolicy policy,string path)
     {
         // sc.exe showsid YinSiCommunityDns. Grant only this specific service identity,
         // Administrators and SYSTEM permission to read the machine-bound copy.
@@ -129,11 +134,11 @@ internal static class MachineService
             acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid),FileSystemRights.FullControl,AccessControlType.Allow));
         acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-80-4049202997-2219499270-681143782-4021417359-2646172774"),
             FileSystemRights.ReadAndExecute,AccessControlType.Allow));
-        var raw=DohEndpoint.Load().Pack();
+        var raw=policy.Pack();
         try
         {
             byte[] data=ProtectedData.Protect(raw,null,DataProtectionScope.LocalMachine);
-            using var f=new FileInfo(Key).Create(FileMode.CreateNew,FileSystemRights.Write,FileShare.None,4096,FileOptions.WriteThrough,acl);
+            using var f=new FileInfo(path).Create(FileMode.CreateNew,FileSystemRights.Write,FileShare.None,4096,FileOptions.WriteThrough,acl);
             f.Write(data); f.Flush(true);
         }
         finally {CryptographicOperations.ZeroMemory(raw);}
@@ -144,7 +149,8 @@ internal static class MachineService
         Directory.CreateDirectory(Folder);
         NotLinked(Folder);
         File.Copy(Environment.ProcessPath!,Exe,false);
-        WriteKey();
+        var policy=RelayPolicy.Load();
+        WriteKey(policy,Key);
         Sc("create",Name,"binPath=",Command,"start=","auto","obj=",@"NT AUTHORITY\LocalService",
             "DisplayName=","YinSi DNS Community · 本机加密 DNS");
         if(!Owned())throw new IOException();
@@ -165,6 +171,7 @@ internal static class MachineService
         service.Start();
         service.WaitForStatus(ServiceControllerStatus.Running,TimeSpan.FromSeconds(20));
         Sc("failureflag",Name,"1");
+        Mark(policy);
     }
     public static void Remove()
     {
@@ -182,7 +189,7 @@ internal static class MachineService
         }
         if(!Directory.Exists(Folder))return;
         NotLinked(Folder);
-        foreach(var path in new[]{Key,Exe})
+        foreach(var path in new[]{Key,Exe,Key+".next",Exe+".next",Key+".prev",Exe+".prev"})
         {
             if(!File.Exists(path))continue;
             NotLinked(path);

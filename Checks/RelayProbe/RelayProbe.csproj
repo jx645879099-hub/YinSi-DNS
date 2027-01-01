@@ -8,6 +8,8 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <Compile Include="../../Desktop/DohEndpoint.cs" Link="DohEndpoint.cs" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="[8.0.1]" />
+    <Compile Include="../../Desktop/RelayPolicy.cs;../../Desktop/LanDns.cs;../../Desktop/DnsAnswerCache.cs" />
     <Compile Include="../../Desktop/DnsRelay.cs" Link="DnsRelay.cs" />
   </ItemGroup>
 </Project>

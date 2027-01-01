@@ -16,8 +16,9 @@ internal sealed class DohEndpoint
     internal int Port {get;}
     readonly string token;
     internal string Root => $"https://{Host}:{Port}/{token}/";
-    static string Store => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "YinSiCommunity","endpoint.bin");
+    internal static string DirectoryPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "YinSiCommunity");
+    static string Store => Path.Combine(DirectoryPath,"endpoint.bin");
 
     internal DohEndpoint(string host,string ip,int port,string token)
     {
@@ -57,20 +58,24 @@ internal sealed class DohEndpoint
 
     internal void Save()
     {
-        var directory=Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
+        var raw=Pack();
+        try{ ProtectUserFile(Store,raw); }
+        finally{ CryptographicOperations.ZeroMemory(raw); }
+    }
+    internal static void ProtectUserFile(string path,byte[] raw)
+    {
+        var directory=Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if(directory.Attributes.HasFlag(FileAttributes.ReparsePoint))throw new IOException();
         var tmp=Path.Combine(directory.FullName,Path.GetRandomFileName());
-        var raw=Pack();
         try
         {
             byte[] cipher=ProtectedData.Protect(raw,null,DataProtectionScope.CurrentUser);
             using(var output=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {output.Write(cipher);output.Flush(true);}
-            File.Move(tmp,Store,true);
+            File.Move(tmp,path,true);
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(raw);
             if(File.Exists(tmp))File.Delete(tmp);
         }
     }

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
@@ -9,15 +10,22 @@ namespace YinSi;
 
 /// <summary>
 /// In-memory transport for the Windows DNS client. Only the two numeric loopback
-/// addresses accept traffic. No search domains, request logs or answer cache.
+/// addresses accept traffic. No request logs. Optional cache never touches disk.
 /// </summary>
 internal sealed class DnsRelay : IDisposable
 {
     const int MaxQuery = 4096, MaxAnswer = 65535;
     const string Media = "application/dns-message";
     readonly int port;
-    readonly Uri url;
-    readonly HttpClient http;
+    readonly HttpClient primary;
+    readonly HttpClient? backup;
+    readonly LanDns? lan;
+    DnsAnswerCache? cache;
+    sealed class RouteState { internal long RetryAt; }
+    RouteState route=new();
+    internal long CacheHits=>Volatile.Read(ref cache)?.Hits??0;
+    internal long BackupAnswers=>Interlocked.Read(ref backupAnswers);
+    long backupAnswers;
     readonly object gate = new();
     readonly List<Socket> listeners = new();
     readonly CancellationTokenSource life = new();
@@ -31,22 +39,43 @@ internal sealed class DnsRelay : IDisposable
     public Task Completion => finished.Task;
     public long Queries => Interlocked.Read(ref queries);
 
-    public DnsRelay(DohEndpoint endpoint, int port = 53)
+    public DnsRelay(DohEndpoint endpoint, int port = 53):this(new RelayPolicy(endpoint),port){}
+    internal DnsRelay(RelayPolicy policy,int port=53,Func<DohEndpoint,HttpMessageHandler>? factory=null)
     {
+        policy.Validate();
         if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         this.port = port;
         stop = life.Token;
-        url = new Uri(endpoint.Root+"dns-query");
-        http = new HttpClient(new SocketsHttpHandler {
+        if(policy.Local!=null)lan=new LanDns(policy.Local);
+        if(policy.Cache)cache=new DnsAnswerCache();
+        primary=CreateClient(policy.Primary,factory);
+        if(policy.Backup!=null)backup=CreateClient(policy.Backup,factory);
+        NetworkChange.NetworkAddressChanged+=ResetNetwork;
+        NetworkChange.NetworkAvailabilityChanged+=ResetNetwork;
+    }
+    internal void ResetNetwork(object? sender, EventArgs e)
+    {
+        lock(gate)
+        {
+            if(disposed)return;
+            Interlocked.Exchange(ref route,new RouteState());
+            // Discard in-flight inserts too. They only hold the old instance.
+            if(cache!=null)Interlocked.Exchange(ref cache,new DnsAnswerCache())?.Dispose();
+        }
+    }
+    static HttpClient CreateClient(DohEndpoint endpoint,Func<DohEndpoint,HttpMessageHandler>? factory)
+    {
+        var http = new HttpClient(factory?.Invoke(endpoint)??new SocketsHttpHandler {
             UseProxy = false, UseCookies = false, AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.None,
             ConnectTimeout = TimeSpan.FromSeconds(3), PooledConnectionLifetime = TimeSpan.FromMinutes(8),
             MaxResponseHeadersLength = 16, MaxConnectionsPerServer = 4, ConnectCallback = endpoint.Connect
         }) {
-            DefaultRequestVersion = HttpVersion.Version20, DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
+            BaseAddress = new Uri(endpoint.Root), DefaultRequestVersion = HttpVersion.Version20, DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
             MaxResponseContentBufferSize = MaxAnswer, Timeout = TimeSpan.FromSeconds(8)
         };
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue(Media));
+        return http;
     }
 
     public void Start()
@@ -168,28 +197,70 @@ internal sealed class DnsRelay : IDisposable
     static bool TransportError(Exception e) => e is OperationCanceledException or HttpRequestException or
         IOException or SocketException or ObjectDisposedException or InvalidOperationException;
 
-    async Task<byte[]> ResolveAsync(byte[] query, bool udp, CancellationToken ct)
+    static async Task<byte[]?> Forward(HttpClient client,byte[] query,int end,CancellationToken ct,int seconds)
     {
-        int end = QuestionEnd(query, out int maxUdp);
-        if (end == 0) return Error(query, 12, 1); // FORMERR
         try
         {
-            using var data = new ByteArrayContent(query);
-            data.Headers.ContentType = new MediaTypeHeaderValue(Media);
-            using var response = await http.PostAsync(url, data, ct);
-            if (response.StatusCode == HttpStatusCode.OK &&
-                string.Equals(response.Content.Headers.ContentType?.MediaType, Media, StringComparison.OrdinalIgnoreCase))
-            {
-                var wire = await response.Content.ReadAsByteArrayAsync(ct);
-                if (ValidAnswer(query, wire, end))
-                {
-                    Interlocked.Increment(ref queries);
-                    return udp && wire.Length > maxUdp ? Truncate(wire, end, query) : wire;
-                }
-            }
+            using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(seconds));
+            using var data=new ByteArrayContent(query);
+            data.Headers.ContentType=new MediaTypeHeaderValue(Media);
+            using var response=await client.PostAsync("dns-query",data,limit.Token);
+            if(response.StatusCode!=HttpStatusCode.OK ||
+                !string.Equals(response.Content.Headers.ContentType?.MediaType, Media, StringComparison.OrdinalIgnoreCase))
+                return null;
+            var wire=await response.Content.ReadAsByteArrayAsync(limit.Token);
+            if(ValidAnswer(query,wire,end) && (wire[3]&15)!=2)return wire;
         }
-        catch (Exception e) when (TransportError(e)) { }
-        return Error(query, end, 2); // SERVFAIL, never try another DNS server
+        catch(Exception e) when(TransportError(e)){}
+        return null;
+    }
+
+    // Never race requests across providers. NXDOMAIN and REFUSED are final.
+    async Task<(byte[]? Answer,bool Primary)> PublicAnswer(byte[] query,int end,CancellationToken ct)
+    {
+        if(backup==null)return (await Forward(primary,query,end,ct,8),true);
+        var state=Volatile.Read(ref route);
+        bool skip=Environment.TickCount64<Interlocked.Read(ref state.RetryAt);
+        if(!skip)
+        {
+            var answer=await Forward(primary,query,end,ct,3);
+            if(answer!=null){Interlocked.Exchange(ref state.RetryAt,0);return (answer,true);}
+        }
+        ct.ThrowIfCancellationRequested();
+        var alternate=await Forward(backup,query,end,ct,4);
+        if(alternate!=null)
+        {
+            if(!skip)Interlocked.Exchange(ref state.RetryAt,Environment.TickCount64+20000);
+            Interlocked.Increment(ref backupAnswers);
+            return (alternate,false);
+        }
+        Interlocked.Exchange(ref state.RetryAt,0);
+        ct.ThrowIfCancellationRequested();
+        return (skip?await Forward(primary,query,end,ct,3):null,true);
+    }
+
+    internal async Task<byte[]> ResolveAsync(byte[] query, bool udp, CancellationToken ct)
+    {
+        int end=QuestionEnd(query,out int maxUdp);
+        if(end==0)return Error(query,12,1);
+        ct.ThrowIfCancellationRequested();
+        var localCache=Volatile.Read(ref cache);
+        byte[]? wire;
+        if(lan?.Handles(query)==true)
+        {
+            wire=await lan.ResolveAsync(query,ct);
+            if(wire==null || !ValidAnswer(query,wire,end))return Error(query,end,2);
+        }
+        else if(localCache==null || !localCache.TryGet(query,out wire))
+        {
+            bool fromPrimary;
+            (wire,fromPrimary)=await PublicAnswer(query,end,ct);
+            if(wire==null)return Error(query,end,2);
+            if(fromPrimary)localCache?.Put(query,wire);
+        }
+        Interlocked.Increment(ref queries);
+        return udp && wire.Length>maxUdp ? Truncate(wire,end,query) : wire;
     }
 
     static int Read(byte[] wire, int offset) => BinaryPrimitives.ReadUInt16BigEndian(wire.AsSpan(offset));
@@ -276,7 +347,9 @@ internal sealed class DnsRelay : IDisposable
             disposed = true;
             life.Cancel();
             foreach (var s in listeners) s.Dispose();
-            http.Dispose();
+            NetworkChange.NetworkAddressChanged-=ResetNetwork;
+            NetworkChange.NetworkAvailabilityChanged-=ResetNetwork;
+            primary.Dispose();backup?.Dispose();lan?.Dispose();cache?.Dispose();
             life.Dispose();
             if (failure == null) finished.TrySetResult();
             else finished.TrySetException(failure);

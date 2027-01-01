@@ -16,7 +16,7 @@
      <StackPanel Orientation="Horizontal" Margin="26,0">
       <Border CornerRadius="9" Width="33" Height="33" Background="#114A57"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#8CF3D5" Text="&#xE774;" FontSize="18" HorizontalAlignment="Center"/></Border>
       <TextBlock Margin="12,0,0,0" FontSize="20" FontWeight="Bold" Text="网站隐私检测"/>
-      <TextBlock Margin="16,0,0,0" FontSize="13" Foreground="{StaticResource Sub}" Text="只测当前主机"/>
+      <TextBlock Margin="16,0,0,0" FontSize="13" Foreground="{StaticResource Sub}" Text="先查 DNS，再决定是否连接"/>
      </StackPanel>
      <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Click="Back" HorizontalAlignment="Right" Width="44" Height="34" Margin="0,0,12,0" AutomationProperties.Name="关闭"/>
    </Grid>
@@ -29,45 +29,46 @@
         <TextBox Name="Address" AutomationProperties.Name="网站域名或网址" FontSize="15" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" MaxLength="8192" IsUndoEnabled="False" AllowDrop="False" SpellCheck.IsEnabled="False" TextChanged="Changed" DataObject.Pasting="Paste"/>
       </Grid>
      </Border>
-     <Button Name="Start" Grid.Column="2" Click="RunClick" IsDefault="True" Content="开始检测" FontSize="15" FontWeight="SemiBold" Foreground="White" Background="{StaticResource Teal}"/>
+     <Button Name="Start" Grid.Column="2" Click="RunClick" IsDefault="True" Content="DNS 预检" FontSize="15" FontWeight="SemiBold" Foreground="White" Background="{StaticResource Teal}"/>
     </Grid>
-    <TextBlock Name="Explain" Style="{StaticResource Small}" Margin="2,8,0,0" Text="粘贴时仅保留主机名，忽略路径和参数。不会读取登录资料或保存检测历史。"/>
+    <TextBlock Name="Explain" Style="{StaticResource Small}" Margin="2,8,0,0" Text="只查询域名，忽略网址中的路径和参数。私人服务器及上游 DNS 能看到所查域名。"/>
    </StackPanel>
    <Border Grid.Row="2" CornerRadius="14" Margin="26,0">
     <Border.Background><LinearGradientBrush StartPoint="0,0.4" EndPoint="1,0.6"><GradientStop Color="#102E3D"/><GradientStop Color="#0F5459" Offset="1"/></LinearGradientBrush></Border.Background>
     <Grid Margin="21,12,21,12">
-     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="57"/></Grid.ColumnDefinitions>
+     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="137"/></Grid.ColumnDefinitions>
      <StackPanel VerticalAlignment="Center">
-      <TextBlock Name="Headline" Foreground="White" FontSize="21" FontWeight="Bold" Text="主站的域名会暴露吗？" AutomationProperties.LiveSetting="Polite"/>
-      <TextBlock Name="Summary" Margin="0,6,8,0" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="#D5EDEB" Text="检测会连接这个网站。若本次未使用 ECH，网络可能看到站名。不能接受时请勿检测。"/>
+      <TextBlock Name="Headline" Foreground="White" FontSize="21" FontWeight="Bold" Text="先查网站有没有公布隐藏站名的配置" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock Name="Summary" Margin="0,6,10,0" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="#D5EDEB" Text="预检只查 DNS，不打开 Chrome，也不连接网站。预检后，只有点击「实测连接」才会访问该站，届时网络可能看到站名。"/>
      </StackPanel>
-     <Border Name="Badge" CornerRadius="26" Width="52" Height="52" Grid.Column="1" Background="#2034CFC1">
-      <TextBlock Name="Glyph" Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="#75EAD2" HorizontalAlignment="Center"/>
-     </Border>
+     <Button Name="Connect" Grid.Column="1" Height="42" Margin="3,0,0,0" IsEnabled="False"
+             Click="ConnectClick" FontWeight="SemiBold" Content="实测连接" Background="#78EDD1" Foreground="#0E343E"
+             AutomationProperties.HelpText="将实际连接目标网站，可能暴露站名。"
+             ToolTip="使用临时 Chrome 访问该站的 /robots.txt，检测本身可能暴露站名。"/>
     </Grid>
    </Border>
    <Border Grid.Row="4" Style="{StaticResource Panel}" Padding="21,4" Margin="26,0">
     <Grid>
      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="159"/></Grid.ColumnDefinitions>
      <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-     <StackPanel VerticalAlignment="Center"><TextBlock Text="加密 DNS 查询" Style="{StaticResource LineTitle}"/><TextBlock x:Name="DnsDetail" Style="{StaticResource Detail}" Text="核对 Windows 和临时 Chrome 的随机查询回执。"/></StackPanel>
+     <StackPanel VerticalAlignment="Center"><TextBlock Text="加密 DNS 查询" Style="{StaticResource LineTitle}"/><TextBlock x:Name="DnsDetail" Style="{StaticResource Detail}" Text="核对 Windows 发出的随机查询是否到达私人服务器。"/></StackPanel>
      <TextBlock Name="DnsState" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}"/>
      <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Line}"/>
      <StackPanel Grid.Row="1" VerticalAlignment="Center"><TextBlock Text="网站公布的 ECH 配置" Style="{StaticResource LineTitle}"/><TextBlock Name="OfferDetail" Style="{StaticResource Detail}" Text="查询 DNS 的 HTTPS 记录，检查是否提供隐藏站名的配置。"/></StackPanel>
      <TextBlock Name="Offered" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}"/>
      <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource Line}"/>
      <StackPanel Grid.Row="2" VerticalAlignment="Center"><TextBlock Text="HTTPS 连接" Style="{StaticResource LineTitle}"/><TextBlock x:Name="TlsDetail" Text="验证这次主站连接的证书和加密传输。" Style="{StaticResource Detail}"/></StackPanel>
-     <TextBlock Name="Tls" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}"/>
+     <TextBlock Name="Tls" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}" Text="未连接"/>
      <Border Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource Line}"/>
      <StackPanel Grid.Row="3" VerticalAlignment="Center"><TextBlock Text="实际握手中的站名" Style="{StaticResource LineTitle}"/><TextBlock x:Name="EchDetail" Text="读取 Chrome 报告的本次 ECH 协商结果。" Style="{StaticResource Detail}"/></StackPanel>
-     <TextBlock Name="Ech" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}"/>
+     <TextBlock Name="Ech" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}" Text="未连接"/>
      <Border Grid.Row="4" Grid.ColumnSpan="2" Style="{StaticResource Line}"/>
-     <StackPanel Grid.Row="4" VerticalAlignment="Center"><TextBlock Text="目标 IP 和流量" Style="{StaticResource LineTitle}"/><TextBlock Style="{StaticResource Detail}" Text="直连仍会暴露目标 IP、时间和传输量，可用于推断网站。"/></StackPanel>
-     <TextBlock Grid.Row="4" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}" Text="直连可见" Foreground="#87501B" Background="#FFF2DD"/>
+     <StackPanel Grid.Row="4" VerticalAlignment="Center"><TextBlock Text="目标 IP 和流量" Style="{StaticResource LineTitle}"/><TextBlock Style="{StaticResource Detail}" Text="实际连接时，网络可通过目标 IP、时间和流量推断网站。"/></StackPanel>
+     <TextBlock Grid.Row="4" Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource Value}" Text="连接时可见" Foreground="#87501B" Background="#FFF2DD"/>
     </Grid>
    </Border>
    <Grid Grid.Row="5" Margin="28,0,26,0">
-    <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center" Text="用空白 Chrome 测试，不跟随跳转。结果不代表其他窗口、图片站或过往访问。" Width="523" HorizontalAlignment="Left"/>
+    <TextBlock Style="{StaticResource Small}" VerticalAlignment="Center" Text="实测仅用临时 Chrome 请求该站的 /robots.txt，不跟随跳转，不读取登录资料。" Width="523" HorizontalAlignment="Left"/>
     <Button Name="Reset" Click="ResetClick" HorizontalAlignment="Right" Foreground="{StaticResource Teal}" Content="清空结果" Padding="11,8"/>
    </Grid>
  </Grid>

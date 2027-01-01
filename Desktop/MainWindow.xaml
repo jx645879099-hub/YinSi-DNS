@@ -18,7 +18,8 @@
  <TextBlock Text="Windows 全局 DNS 保护" FontSize="14" Foreground="#526C77"/>
  </StackPanel>
  <StackPanel Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Right" VerticalAlignment="Center">
- <Button x:Name="SiteButton" Click="SiteClick" Margin="0,0,8,0" Background="#DDF2EE" Foreground="#006D63" ToolTip="用单独的空白 Chrome 检查一次主站握手"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE774;"/><TextBlock Text="网站隐私检测" Margin="8,0,0,0" FontWeight="SemiBold"/></StackPanel></Button>
+ <Button x:Name="NetworkButton" Click="NetworkClick" Content="网络选项" Margin="0,0,8,0" Foreground="#006D63" Background="#EAF5F3" ToolTip="本机缓存、备用加密服务器与内网例外"/>
+ <Button x:Name="SiteButton" Click="SiteClick" Margin="0,0,8,0" Background="#DDF2EE" Foreground="#006D63" ToolTip="先查 DNS。只有另点实测才会通过临时 Chrome 连接主站。"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE774;"/><TextBlock Text="网站隐私检测" Margin="8,0,0,0" FontWeight="SemiBold"/></StackPanel></Button>
  <Button Click="OpenSettings" ToolTip="启动、通知与恢复"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE713;"/><TextBlock Text="设置" Margin="8,0,0,0"/></StackPanel></Button>
  <Border Background="#D6E1E3" Width="1" Height="18" Margin="7,0"/>
  <Button Click="Minimize" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" Width="44" Height="34" ToolTip="最小化到托盘" AutomationProperties.Name="最小化"/>
@@ -123,21 +124,22 @@
      <StackPanel Grid.Row="1" VerticalAlignment="Center"><TextBlock x:Name="AdapterLabel" Text="网卡全部收发" Style="{StaticResource Small}"/><TextBlock x:Name="Total" Margin="0,1,0,0" FontSize="25" FontFamily="Segoe UI Semibold" Text="—"/></StackPanel>
      <Canvas x:Name="Traffic" Grid.Row="1" Height="47" Width="125" HorizontalAlignment="Right" ClipToBounds="True"/>
      <Border Grid.Row="2" Background="#E5EFF0"/>
-     <StackPanel Grid.Row="3" VerticalAlignment="Center"><TextBlock Text="私人服务器 · DNS 数据量" Style="{StaticResource Small}"/><TextBlock x:Name="DnsTotal" FontSize="23" Foreground="{StaticResource Teal}" FontFamily="Segoe UI Semibold" Text="—"/></StackPanel>
+     <StackPanel Grid.Row="3" VerticalAlignment="Center"><TextBlock Name="CounterSource" Text="主服务器 · DNS 数据量" Style="{StaticResource Small}"/><TextBlock x:Name="DnsTotal" FontSize="23" Foreground="{StaticResource Teal}" FontFamily="Segoe UI Semibold" Text="—"/></StackPanel>
      <TextBlock x:Name="QueryCount" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource Small}" Text="— 次查询" Margin="0,0,0,9"/>
-     <TextBlock Grid.Row="4" FontSize="12" Foreground="#617681" Text="从工具启动起统计，含自检，不含协议开销。"/>
+     <TextBlock Grid.Row="4" FontSize="12" Foreground="#617681" Text="按当前服务器统计，含自检，不含协议开销。"/>
     </Grid>
   </Border>
   <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="22,17,22,13">
     <StackPanel>
-     <StackPanel Orientation="Horizontal"><Path Fill="#148375" Data="M1 3H12V14H1Z M16 3H27V14H16Z M1 18H12V29H1Z" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0"/><TextBlock Text="哪些流量经过服务器？" FontSize="15" FontWeight="Bold"/></StackPanel>
-     <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="只有查址和检测请求经过私人服务。图片、视频和下载仍走原来的网络。"/>
-     <TextBlock Style="{StaticResource Small}" Margin="0,7,0,0" Foreground="#84551E" Text="站名仍可能暴露，目标 IP 和流量可见。"/>
+     <Grid><TextBlock Text="加密 DNS 自检" FontSize="15" FontWeight="Bold"/>
+       <TextBlock Name="ProbeRate" Text="暂无记录" FontSize="12.5" HorizontalAlignment="Right" Foreground="{StaticResource Teal}"/></Grid>
+     <TextBlock Name="ProbeLast" Style="{StaticResource Small}" Margin="0,8,0,0" Text="上次成功  —"/>
+     <TextBlock Name="ProbeAdvice" Style="{StaticResource Small}" Margin="0,6,0,0" Foreground="#80501E" Text="查址和网页传输分开。图片、视频、下载仍走原网络。"/>
     </StackPanel>
   </Border>
  </Grid>
 </Grid>
-<Grid Grid.Row="3" Margin="32,0,30,0"><TextBlock x:Name="Foot" Margin="0,0,185,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}" Foreground="#546E78" FontSize="12.5" Text="使用独立 DNS 的软件可能不受保护。"/><Button Click="OpenSettings" Foreground="{StaticResource Teal}" HorizontalAlignment="Right" Padding="5,3" FontSize="12.5" Content="启动、通知与恢复  ›"/></Grid>
+<Grid Grid.Row="3" Margin="32,0,30,0"><TextBlock x:Name="Foot" Margin="0,0,185,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}" Foreground="#546E78" FontSize="12.5" Text="图片、视频和下载仍走原网络。目标 IP 和流量可见，部分网站仍会暴露站名。"/><Button Click="OpenSettings" Foreground="{StaticResource Teal}" HorizontalAlignment="Right" Padding="5,3" FontSize="12.5" Content="启动、通知与恢复  ›"/></Grid>
 <Border Name="Overlay" Visibility="Collapsed" Grid.RowSpan="4" Background="#6B092730" WindowChrome.IsHitTestVisibleInChrome="True">
  <Grid><Button Background="Transparent" Click="DismissSettings" Margin="0,0,474,0" IsTabStop="False" AutomationProperties.Name="返回主面板"/>
  <Border Width="474" Background="White" HorizontalAlignment="Right" Padding="29,23" KeyboardNavigation.TabNavigation="Cycle">
@@ -150,14 +152,14 @@
   <Border Height="1" Background="#E4EDEE" Margin="0,11"/>
   <TextBlock Text="保护范围" Foreground="{StaticResource Teal}" FontWeight="Bold" Margin="0,4,0,7"/>
   <TextBlock Style="{StaticResource Small}" Text="在当前网卡上保护所有使用 Windows 查址的程序。直接用原来的 Chrome，不改登录、书签和插件。自带 DNS 的软件可能不受保护。"/>
-  <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="本机服务仅在电脑内部接收请求，转发给你配置的私人服务器。上游 Cloudflare 能看到查询。不会记录域名清单。"/>
+  <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="仅查址和检测请求经过私人服务器。上游能看见查询。内网例外会明文发送。缓存仅在内存中，图片和视频仍直连。"/>
   <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="退出面板、重启或换 Wi-Fi 后，同一网卡仍保留设置。切换网卡或接入 VPN 后请重新检测。只在允许自选 DNS 的网络使用。"/>
   <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="点击「验证当前 Chrome」才会打开测试标签页。只检查一次查询和一个样本网站，不能保证每个网站都能隐藏站名。"/>
   <Border Height="1" Background="#E4EDEE" Margin="0,17,0,14"/>
   <TextBlock Text="紧急恢复" Foreground="{StaticResource Teal}" FontWeight="Bold"/>
   <TextBlock Style="{StaticResource Small}" Margin="0,7,0,9" Text="私人服务故障、内网或登录页打不开时，可离线还原网卡 DNS 并移除本机服务。恢复后可能使用普通 DNS。"/>
   <StackPanel Orientation="Horizontal"><Button Content="恢复原网络" Background="#ECF3F4" Click="ResetClick" Padding="18,9"/><Button Name="PairButton" Click="PairClick" Padding="13,9" Content="更换服务器" Background="#E2F6F2" Margin="10,0,0,0"/><Button Content="退出面板" Click="Quit" Margin="12,0,0,0" Padding="18,9" BorderBrush="#D5E3E6"/></StackPanel>
-  <TextBlock Name="SettingsInfo" Margin="0,12,0,0" Style="{StaticResource Small}" Text="YinSi DNS 0.2    ·    退出面板只停止监测，不会恢复网络。"/>
+  <TextBlock Name="SettingsInfo" Margin="0,12,0,0" Style="{StaticResource Small}" Text="YinSi DNS 0.3    ·    退出面板只停止监测，不会恢复网络。"/>
  </StackPanel>
  </Border></Grid>
 </Border>
