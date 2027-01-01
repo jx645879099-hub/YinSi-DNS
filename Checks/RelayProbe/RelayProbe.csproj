@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+    <Compile Include="../../Desktop/DohEndpoint.cs" Link="DohEndpoint.cs" />
+    <Compile Include="../../Desktop/DnsRelay.cs" Link="DnsRelay.cs" />
+  </ItemGroup>
+</Project>

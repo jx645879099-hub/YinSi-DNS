@@ -1,0 +1,45 @@
+[Unit]
+Description=YinSi DNS - private DNS over HTTPS
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=token:/etc/yinsi-doh/token
+LoadCredential=chain:/etc/yinsi-doh/fullchain.pem
+LoadCredential=key:/etc/yinsi-doh/privkey.pem
+Environment=TOKEN_FILE=%d/token
+Environment=TLS_CERT_FILE=%d/chain
+Environment=TLS_KEY_FILE=%d/key
+Environment=LISTEN_ADDR=0.0.0.0:8443
+Environment=GOMAXPROCS=1 GOMEMLIMIT=48MiB
+ExecStart=/usr/local/bin/yinsi-doh
+Restart=on-failure
+RestartSec=5s
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+ProtectProc=invisible
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=96M
+CPUQuota=35%
+TasksMax=48
+LimitNOFILE=512
+LimitCORE=0
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

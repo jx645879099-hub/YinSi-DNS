@@ -1,0 +1,165 @@
+<Window x:Class="YinSi.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="隐私" Icon="shield.ico" Width="1020" Height="748" MinWidth="690" MinHeight="510" ResizeMode="CanMinimize"
+ Background="#F3F7F8" Foreground="{StaticResource Ink}" FontFamily="Microsoft YaHei UI" FontSize="14" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+ WindowStartupLocation="CenterScreen" Loaded="OnLoaded" Closing="OnClosing" StateChanged="OnStateChanged" PreviewKeyDown="KeyDownHandler">
+<WindowChrome.WindowChrome><WindowChrome CaptionHeight="60" CornerRadius="0" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
+<Viewbox Stretch="Uniform">
+<Grid x:Name="Surface" Width="1018" Height="744" Background="#F3F7F8">
+<Grid.RowDefinitions><RowDefinition Height="67"/><RowDefinition Height="221"/><RowDefinition Height="*"/><RowDefinition Height="45"/></Grid.RowDefinitions>
+<Grid Margin="30,0,17,0">
+ <StackPanel Orientation="Horizontal">
+ <Border Width="33" Height="33" Background="#124958" CornerRadius="9">
+   <Viewbox Margin="5,4"><Canvas Width="40" Height="48">
+    <Path Fill="#73EACB" Data="M20,0 L40,8 V20 Q40,37 20,48 Q0,37 0,20 V8 Z"/>
+    <Path Stroke="#124958" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M10,23 L17,30 L30,16"/>
+   </Canvas></Viewbox>
+ </Border>
+ <TextBlock Text="隐私" FontWeight="Bold" Margin="10,0,0,1" FontSize="21"/><Border Background="#D6E1E3" Width="1" Height="19" Margin="16,0"/>
+ <TextBlock Text="Windows 全局 DNS 保护" FontSize="14" Foreground="#526C77"/>
+ </StackPanel>
+ <StackPanel Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Right" VerticalAlignment="Center">
+ <Button Click="OpenSettings" ToolTip="启动、通知与恢复"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE713;"/><TextBlock Text="设置" Margin="8,0,0,0"/></StackPanel></Button>
+ <Border Background="#D6E1E3" Width="1" Height="18" Margin="7,0"/>
+ <Button Click="Minimize" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" Width="44" Height="34" ToolTip="最小化到托盘" AutomationProperties.Name="最小化"/>
+ <Button Click="Dismiss" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Width="44" Height="34" ToolTip="关闭面板" AutomationProperties.Name="关闭"/>
+ </StackPanel>
+</Grid>
+<Border Grid.Row="1" Margin="30,0" CornerRadius="19">
+ <Border.Background><LinearGradientBrush StartPoint="0,0.4" EndPoint="1,0.6"><GradientStop Color="#102C3E"/><GradientStop Color="#123F50" Offset=".57"/><GradientStop Color="#0B5357" Offset="1"/></LinearGradientBrush></Border.Background>
+ <Grid>
+  <Canvas Width="465" Height="221" ClipToBounds="True" HorizontalAlignment="Right" Margin="0,0,10,0" IsHitTestVisible="False">
+   <Ellipse Width="447" Height="330" Canvas.Left="15" Canvas.Top="-55">
+    <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#8152DBC4"/><GradientStop Color="#0051DEC3" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+   </Ellipse>
+   <Canvas Width="470" Height="225" RenderTransformOrigin=".5,.5"><Canvas.RenderTransform><RotateTransform Angle="-19"/></Canvas.RenderTransform>
+   <Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="370" Height="330" Canvas.Left="51" Canvas.Top="-52"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="312" Height="340" Canvas.Left="80" Canvas.Top="-57"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="254" Height="350" Canvas.Left="109" Canvas.Top="-62"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="196" Height="360" Canvas.Left="138" Canvas.Top="-67"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="138" Height="370" Canvas.Left="167" Canvas.Top="-72"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="80" Height="380" Canvas.Left="196" Canvas.Top="-77"/><Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="386" Height="310" Canvas.Left="43" Canvas.Top="-42"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="386" Height="244" Canvas.Left="43" Canvas.Top="-9"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="386" Height="178" Canvas.Left="43" Canvas.Top="24"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="386" Height="112" Canvas.Left="43" Canvas.Top="57"/>
+<Ellipse Stroke="#3F8DCECE" StrokeThickness=".9" Width="386" Height="46" Canvas.Left="43" Canvas.Top="90"/></Canvas>
+   <Path Data="M28,122 C88,46 303,23 414,86 C482,129 353,187 211,178 C97,176 70,135 115,92" Stroke="#9999FFEB" StrokeThickness="1.2" StrokeDashArray="3 5" />
+   <Path Data="M58,183 Q188,-21 405,122" Stroke="#8F7DEFDB" StrokeThickness="1.5"/>
+   <Ellipse Canvas.Left="102" Canvas.Top="117" Width="10" Height="10" Fill="#82F7D5" Stroke="#82FFFFFF" StrokeThickness="2"/>
+   <Ellipse Canvas.Left="391" Canvas.Top="109" Width="9" Height="9" Fill="#83EFD3"/>
+   <Ellipse Canvas.Left="340" Canvas.Top="164" Width="6" Height="6" Fill="#A6F9DA"/>
+   <Ellipse Canvas.Left="294" Canvas.Top="46" Width="7" Height="7" Fill="#7DF1D7"/>
+   <Path Data="M239 24 L313 50 V101 C313,146 284,179 239,199 C194,179 165,146 165,101 V50 Z" Stroke="#A281F8D9" StrokeThickness="1.6" Fill="#40132737"/>
+   <Path Data="M239 32 L305 56 V101 C305,141 280,172 239,190 C198,172 173,141 173,101 V56 Z" Stroke="#CFFFF4" StrokeThickness="1.3">
+    <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint=".8,1"><GradientStop Color="#ACF7E5"/><GradientStop Color="#37C5B0" Offset=".55"/><GradientStop Color="#088B84" Offset="1"/></LinearGradientBrush></Path.Fill>
+   </Path>
+   <Path Data="M239 33 L239 189 C198,172 173,141 173,101 V56 Z" Fill="#25FFFFFF"/>
+   <Path x:Name="LockShape" Data="M219,101 V88 C219,60 259,60 259,88 V101" Stroke="#0C4850" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+   <Border Background="#0C4850" Canvas.Left="209" Canvas.Top="94" Height="47" Width="60" CornerRadius="9"><Path Data="M30 12 A6 6 0 1 0 30.01 12 M30 21 V31" Stroke="#98F3D8" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Border>
+  </Canvas>
+  <StackPanel Margin="34,24,0,0" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <StackPanel Orientation="Horizontal"><Ellipse Name="Dot" Width="8" Height="8" Fill="#96B4BE" Margin="0,0,8,0"/><TextBlock Name="Eyebrow" Text="系统查址保护" Foreground="#BCDAD9" FontWeight="SemiBold" FontSize="13"/></StackPanel>
+    <TextBlock Name="TitleText" Text="准备开启全局保护" FontSize="30" Foreground="White" FontWeight="Bold" Margin="0,9,0,0"/>
+    <TextBlock Name="Hint" Text="沿用现在的 Chrome 和登录状态。开启时请同意 Windows 管理员提示。" Foreground="#CEE2E6" FontSize="14" Margin="0,8,0,0" Width="530" TextWrapping="Wrap" Height="43" VerticalAlignment="Top"/>
+    <StackPanel Orientation="Horizontal" Height="44">
+     <Button Name="Primary" Click="StartClick" Background="#71EACB" FontSize="15" FontWeight="Bold" Padding="22,0" Foreground="#0B3839">
+      <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" Text="&#xE7E8;" Margin="0,0,10,0"/><TextBlock Name="ActionTitle" Text="开启全局保护"/></StackPanel>
+     </Button>
+     <Button x:Name="Stop" Click="StopClick" Content="关闭保护" Background="#25FFFFFF" Foreground="White" Margin="12,0,0,0" Padding="18,0" Visibility="Collapsed"/>
+     <Button x:Name="AboutBtn" Click="OpenSettings" Content="保护范围  ›" Foreground="#C7EAE4" Margin="10,0,0,0" Padding="10,0"/>
+    </StackPanel>
+  </StackPanel>
+ </Grid>
+</Border>
+<Grid Grid.Row="2" Margin="30,19,30,0">
+ <Grid.ColumnDefinitions><ColumnDefinition Width="588"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+ <Border Style="{StaticResource Panel}" Padding="23,11,23,10">
+  <Grid><Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+   <TextBlock Style="{StaticResource Heading}" Text="连接检查"/>
+   <Button Name="Retry" Click="RetryClick" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Teal}" Margin="0,0,-9,0" Padding="10,6" ToolTip="检查私人服务器、网卡、Windows 查询和防火墙，不打开浏览器。"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="14" Text="&#xE72C;" Margin="0,0,7,0"/><TextBlock x:Name="RetryText" Text="重新检测" FontSize="13.5"/></StackPanel></Button>
+   <Border Grid.Row="1" BorderThickness="0,0,0,0" BorderBrush="#EAF0F1">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="49"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+ <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="10" Background="#EAF6F4"><Path Data="M3,3 H21 V10 H3 Z M3,14 H21 V21 H3 Z M6,6.5 H7 M6,17.5 H7 M15,6.5 H18 M15,17.5 H18" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#097A6D" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Border>
+ <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock FontWeight="SemiBold" FontSize="15" Text="私人解析服务"/><TextBlock x:Name="PrivateDetail" Text="正在检查连接 …" FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}"/></StackPanel>
+ <Border x:Name="PrivateChip" Grid.Column="2" CornerRadius="7" Background="#F0F4F5" VerticalAlignment="Center" Padding="10,5"><TextBlock x:Name="PrivateValue" Foreground="{StaticResource Sub}" Text="检测中" FontSize="12.5" FontWeight="Medium"/></Border>
+ </Grid></Border>
+<Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#EAF0F1">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="49"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+ <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="10" Background="#EEF3F7"><Path Data="M2,4 H22 V17 H2 Z M12 17 V21 M8 21 H16 M5 14 H19" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#4C6D85" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Border>
+ <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock FontWeight="SemiBold" FontSize="15" Text="Windows 系统 DNS"/><TextBlock x:Name="SystemDnsDetail" Text="检查当前网卡的查询路径。" FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}"/></StackPanel>
+ <Border x:Name="SystemDnsChip" Grid.Column="2" CornerRadius="7" Background="#F0F4F5" VerticalAlignment="Center" Padding="10,5"><TextBlock x:Name="SystemDnsValue" Foreground="{StaticResource Sub}" Text="检测中" FontSize="12.5" FontWeight="Medium"/></Border>
+ </Grid></Border>
+<Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="#EAF0F1">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="49"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+ <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="10" Background="#EAF6F4"><Path Data="M3 3 H21 Q22 3 22 5 V18 Q22 20 20 20 H4 Q2 20 2 18 V5 Q2 3 3 3 Z M2 8 H22 M6 5.5 H6.1 M9 5.5 H9.1 M9 14 L11 16 L16 11" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#097A6D" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Border>
+ <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock FontWeight="SemiBold" FontSize="15" Text="当前 Chrome"/><TextBlock x:Name="VerifyDetail" Text="用随机测试地址核对查询路径" FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}"/></StackPanel>
+ <Border x:Name="VerifyChip" Grid.Column="2" CornerRadius="7" Background="#F0F4F5" VerticalAlignment="Center" Padding="10,5"><TextBlock x:Name="VerifyValue" Foreground="{StaticResource Sub}" Text="待开启" FontSize="12.5" FontWeight="Medium"/></Border>
+ </Grid></Border>
+<Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="#EAF0F1">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="49"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+ <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="10" Background="#EAF6F4"><Path Data="M12,2 A10,10 0 1 0 12.01,2 M2,12 H22 M12 2 C5 8 5 16 12 22 C19 16 19 8 12 2 Z" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#097A6D" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Border>
+ <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock FontWeight="SemiBold" FontSize="15" Text="网站域名隐藏"/><TextBlock x:Name="EchDetail" Text="只测试 Cloudflare 这一次连接" FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}"/></StackPanel>
+ <Border x:Name="EchChip" Grid.Column="2" CornerRadius="7" Background="#F0F4F5" VerticalAlignment="Center" Padding="10,5"><TextBlock x:Name="EchValue" Foreground="{StaticResource Sub}" Text="待开启" FontSize="12.5" FontWeight="Medium"/></Border>
+ </Grid></Border>
+<Border Grid.Row="5" BorderThickness="0,1,0,0" BorderBrush="#EAF0F1">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="49"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+ <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="10" Background="#EAF6F4"><Path Data="M3,16 A8,8 0 1 1 17,16 M10,6 V10 L13,12 M7,18 L10,21 L17,14" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#097A6D" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Border>
+ <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock FontWeight="SemiBold" FontSize="15" Text="故障处理"/><TextBlock x:Name="FallbackDetail" Text="转发服务仅使用加密连接。" FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}"/></StackPanel>
+ <Border x:Name="FallbackChip" Grid.Column="2" CornerRadius="7" Background="#F0F4F5" VerticalAlignment="Center" Padding="10,5"><TextBlock x:Name="FallbackValue" Foreground="{StaticResource Sub}" Text="待开启" FontSize="12.5" FontWeight="Medium"/></Border>
+ </Grid></Border>
+<Border Grid.Row="6" BorderThickness="0,1,0,0" BorderBrush="#EAF0F1">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="49"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+ <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="10" Background="#EEF3F7"><Path Data="M2,7 Q12,-1 22,7 M5,11 Q12,5 19,11 M8,15 Q12,11 16,15 M11,19 A1,1 0 1 0 13,19 A1,1 0 1 0 11,19" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#4C6D85" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Border>
+ <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock FontWeight="SemiBold" FontSize="15" Text="局域网防护"/><TextBlock x:Name="LanDetail" Text="正在检查网络类型与防火墙" FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource Sub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}"/></StackPanel>
+ <Border x:Name="LanChip" Grid.Column="2" CornerRadius="7" Background="#F0F4F5" VerticalAlignment="Center" Padding="10,5"><TextBlock x:Name="LanValue" Foreground="{StaticResource Sub}" Text="检测中" FontSize="12.5" FontWeight="Medium"/></Border>
+ </Grid></Border>
+  </Grid>
+ </Border>
+ <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="220"/><RowDefinition Height="16"/><RowDefinition/></Grid.RowDefinitions>
+  <Border Style="{StaticResource Panel}" Padding="22,18,22,13">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="26"/><RowDefinition/><RowDefinition Height="1"/><RowDefinition/><RowDefinition Height="22"/></Grid.RowDefinitions>
+     <TextBlock Text="本次流量" Style="{StaticResource Heading}"/><TextBlock Name="Elapsed" Text="00:00:00" HorizontalAlignment="Right" Foreground="#54727F" FontFamily="Consolas" FontSize="14"/>
+     <StackPanel Grid.Row="1" VerticalAlignment="Center"><TextBlock x:Name="AdapterLabel" Text="网卡全部收发" Style="{StaticResource Small}"/><TextBlock x:Name="Total" Margin="0,1,0,0" FontSize="25" FontFamily="Segoe UI Semibold" Text="—"/></StackPanel>
+     <Canvas x:Name="Traffic" Grid.Row="1" Height="47" Width="125" HorizontalAlignment="Right" ClipToBounds="True"/>
+     <Border Grid.Row="2" Background="#E5EFF0"/>
+     <StackPanel Grid.Row="3" VerticalAlignment="Center"><TextBlock Text="私人服务器 · DNS 数据量" Style="{StaticResource Small}"/><TextBlock x:Name="DnsTotal" FontSize="23" Foreground="{StaticResource Teal}" FontFamily="Segoe UI Semibold" Text="—"/></StackPanel>
+     <TextBlock x:Name="QueryCount" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource Small}" Text="— 次查询" Margin="0,0,0,9"/>
+     <TextBlock Grid.Row="4" FontSize="12" Foreground="#617681" Text="从工具启动起统计，含自检，不含协议开销。"/>
+    </Grid>
+  </Border>
+  <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="22,17,22,13">
+    <StackPanel>
+     <StackPanel Orientation="Horizontal"><Path Fill="#148375" Data="M1 3H12V14H1Z M16 3H27V14H16Z M1 18H12V29H1Z" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0"/><TextBlock Text="哪些流量经过服务器？" FontSize="15" FontWeight="Bold"/></StackPanel>
+     <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="只有查址和检测请求经过私人服务。图片、视频和下载仍走原来的网络。"/>
+     <TextBlock Style="{StaticResource Small}" Margin="0,7,0,0" Foreground="#84551E" Text="站名仍可能暴露，目标 IP 和流量可见。"/>
+    </StackPanel>
+  </Border>
+ </Grid>
+</Grid>
+<Grid Grid.Row="3" Margin="32,0,30,0"><TextBlock x:Name="Foot" Margin="0,0,185,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding RelativeSource={RelativeSource Self},Path=Text}" Foreground="#546E78" FontSize="12.5" Text="使用独立 DNS 的软件可能不受保护。"/><Button Click="OpenSettings" Foreground="{StaticResource Teal}" HorizontalAlignment="Right" Padding="5,3" FontSize="12.5" Content="启动、通知与恢复  ›"/></Grid>
+<Border Name="Overlay" Visibility="Collapsed" Grid.RowSpan="4" Background="#6B092730" WindowChrome.IsHitTestVisibleInChrome="True">
+ <Grid><Button Background="Transparent" Click="DismissSettings" Margin="0,0,474,0" IsTabStop="False" AutomationProperties.Name="返回主面板"/>
+ <Border Width="474" Background="White" HorizontalAlignment="Right" Padding="29,23" KeyboardNavigation.TabNavigation="Cycle">
+ <StackPanel>
+  <Grid><TextBlock Text="设置与保护范围" FontSize="22" FontWeight="Bold"/><Button Name="CloseSettingsButton" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" HorizontalAlignment="Right" Click="DismissSettings" AutomationProperties.Name="关闭设置"/></Grid>
+  <TextBlock Text="使用习惯" Foreground="{StaticResource Teal}" FontWeight="Bold" Margin="0,19,0,4"/>
+  <CheckBox Name="OnLogin" Style="{StaticResource Switch}" Content="登录 Windows 后在托盘启动工具" Click="SavePrefs"/>
+  <CheckBox Name="AutoLaunch" Style="{StaticResource Switch}" Content="启动工具时尝试开启保护（可能需要授权）" Click="SavePrefs"/>
+  <CheckBox Name="Notify" Style="{StaticResource Switch}" Content="检测失败时发送桌面提醒" Click="SavePrefs"/>
+  <Border Height="1" Background="#E4EDEE" Margin="0,11"/>
+  <TextBlock Text="保护范围" Foreground="{StaticResource Teal}" FontWeight="Bold" Margin="0,4,0,7"/>
+  <TextBlock Style="{StaticResource Small}" Text="在当前网卡上保护所有使用 Windows 查址的程序。直接用原来的 Chrome，不改登录、书签和插件。自带 DNS 的软件可能不受保护。"/>
+  <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="本机服务仅在电脑内部接收请求，转发给你配置的私人服务器。上游 Cloudflare 能看到查询。不会记录域名清单。"/>
+  <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="退出面板、重启或换 Wi-Fi 后，同一网卡仍保留设置。切换网卡或接入 VPN 后请重新检测。只在允许自选 DNS 的网络使用。"/>
+  <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" Text="点击「验证当前 Chrome」才会打开测试标签页。只检查一次查询和一个样本网站，不能保证每个网站都能隐藏站名。"/>
+  <Border Height="1" Background="#E4EDEE" Margin="0,17,0,14"/>
+  <TextBlock Text="紧急恢复" Foreground="{StaticResource Teal}" FontWeight="Bold"/>
+  <TextBlock Style="{StaticResource Small}" Margin="0,7,0,9" Text="私人服务故障、内网或登录页打不开时，可离线还原网卡 DNS 并移除本机服务。恢复后可能使用普通 DNS。"/>
+  <StackPanel Orientation="Horizontal"><Button Content="恢复原网络" Background="#ECF3F4" Click="ResetClick" Padding="18,9"/><Button Name="PairButton" Click="PairClick" Padding="13,9" Content="更换服务器" Background="#E2F6F2" Margin="10,0,0,0"/><Button Content="退出面板" Click="Quit" Margin="12,0,0,0" Padding="18,9" BorderBrush="#D5E3E6"/></StackPanel>
+  <TextBlock Name="SettingsInfo" Margin="0,12,0,0" Style="{StaticResource Small}" Text="YinSi DNS 0.1    ·    退出面板只停止监测，不会恢复网络。"/>
+ </StackPanel>
+ </Border></Grid>
+</Border>
+</Grid>
+</Viewbox>
+</Window>

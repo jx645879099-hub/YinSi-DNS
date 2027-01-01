@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>YinSi-DNS</AssemblyName>
+    <RootNamespace>YinSi</RootNamespace>
+    <ApplicationIcon>shield.ico</ApplicationIcon>
+    <AssemblyTitle>隐私 · Windows 全局 DNS 保护</AssemblyTitle>
+    <Version>0.1.0</Version>
+    <StartupObject>YinSi.Entry</StartupObject>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.ServiceProcess.ServiceController">
+      <HintPath>$(MSBuildToolsPath)/runtimes/win/lib/net8.0/System.ServiceProcess.ServiceController.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <EmbeddedResource Include="check.html" LogicalName="check.html" />
+    <Resource Include="shield.ico" />
+  </ItemGroup>
+</Project>

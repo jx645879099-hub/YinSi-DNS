@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隐私 · Chrome 连接检查</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f6;color:#16343c;font:15px/1.7 "Microsoft YaHei UI",sans-serif}
+main{max-width:650px;padding:0 24px;margin:clamp(38px,13vh,136px) auto 40px}
+header{display:flex;align-items:center;font-weight:600;color:#017265;gap:10px}
+h1{margin:19px 0 10px;font-size:clamp(25px,5vw,33px);letter-spacing:-.5px}
+p,small{color:#4d646c}section{background:white;border:1px solid #dae6e6;border-radius:16px;padding:5px 23px;margin:24px 0}
+div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:19px 0}
+div+div{border-top:1px solid #e2eaeb}span{color:#52666f}span.ok{color:#007266}span.warn{color:#985012}
+small{display:block;font-size:13px}kbd{background:white;padding:2px 7px;border:1px solid #d1dede;border-radius:5px}
+</style>
+<main><header><svg width="28" height="30" viewBox="0 0 32 36" aria-hidden="true"><path fill="#057b70" d="M16 1L30 6V17Q29 29 16 35Q3 29 2 17V6Z"/><path d="M9 17l5 5 9-10" stroke="white" fill="none" stroke-width="3"/></svg>隐私　/　Chrome 连接检查</header>
+<h1 id="title" aria-live="polite">正在检查这个窗口的连接</h1>
+<p id="tip">请等几秒。我们用一个随机测试地址，核对你的私人服务器是否收到了 Chrome 发起的查询。</p>
+<section aria-live="polite">
+<div><b>加密查询 · 私人服务器</b><span id="dns">正在验证…</span></div>
+<div><b>域名隐藏 · Cloudflare 样本</b><span id="ech">正在检测…</span></div>
+</section>
+<p>这次检查不会改变你的登录状态、书签或扩展。网页、图片和下载仍通过原来的网络直连。<b>查址通过后，公司网络仍可能识别网站。</b></p>
+<small>域名隐藏只检查本次与 Cloudflare 的连接。网络仍能看到目标 IP、时间和流量。此处结果只代表这个窗口的测试请求，其他软件可能自行查址。Windows 的检查结果请回到「隐私」查看。</small>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+function show(id,msg,ok){el(id).className=ok?'ok':'warn';el(id).textContent=msg}
+const opts={cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
+fetch('https://p-@@NONCE@@.example.org/',{...opts,signal:AbortSignal.timeout(12000)}).catch(()=>{});
+(async()=>{
+ let status='unknown';
+ try{const r=await fetch('https://crypto.cloudflare.com/cdn-cgi/trace',{...opts,signal:AbortSignal.timeout(10000)});
+ if (r.ok) status=(await r.text()).match(/^sni=(encrypted|plaintext)$/m)?.[1]||'unknown'}catch{}
+ show('ech',({encrypted:'本次已隐藏',plaintext:'本次未隐藏',unknown:'暂时无法判断'})[status],status==='encrypted');
+ fetch(status,opts).catch(()=>{});
+})();
+(async()=>{
+ for(let i=0;i<36;i++){
+  await new Promise(r=>setTimeout(r,650));
+  try{if(await (await fetch('status',opts)).text()==='ok'){
+   show('dns','已确认收到测试查询',true);
+   el('title').textContent='这个窗口已通过查址验证';
+   el('tip').textContent='你的私人服务器收到了测试查询。可以关掉这个标签页，继续使用原来的 Chrome。要关闭全局保护，请回到「隐私」操作。';return;
+  }}catch{break}
+ }
+ show('dns','未能确认',false);el('title').textContent='请先返回隐私工具重新检测';
+ el('tip').textContent='Chrome 可能使用了自己的查址服务，或本次检查已超时。请回到「隐私」重新验证 Chrome。刷新旧的检查页无法开始新测试。';
+})();
+</script>
+</html>
