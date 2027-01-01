@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefineConstants>ADAPTER_READONLY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App"/>
+    <Compile Include="../../Desktop/AdapterDns.cs;../../Desktop/RegularChrome.cs;../../Desktop/BrowserCheck.cs;../../Desktop/SiteChrome.cs;../../Desktop/SiteDns.cs;../../Desktop/SiteCheck.cs;../../Desktop/Client.cs;../../Desktop/GlobalDns.cs" />
+    <Compile Include="../../Desktop/DohEndpoint.cs" Condition="Exists('../../Desktop/DohEndpoint.cs')"/>
+    <Reference Include="System.ServiceProcess.ServiceController">
+      <HintPath>$(MSBuildToolsPath)/runtimes/win/lib/net8.0/System.ServiceProcess.ServiceController.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

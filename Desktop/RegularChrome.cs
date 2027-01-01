@@ -12,7 +12,7 @@ namespace YinSi;
 // profile. Never pass a profile path, debugging switch or resolver credential.
 internal static class RegularChrome
 {
-    static string? Executable
+    internal static string? Executable
     {
         get
         {

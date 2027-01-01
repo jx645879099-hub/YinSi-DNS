@@ -111,6 +111,7 @@ public partial class MainWindow : Window
         tray=new Forms.NotifyIcon{Icon=icon,Text="隐私 · 全局 DNS 保护",Visible=visible};
         var menu=new Forms.ContextMenuStrip();
         menu.Items.Add("打开面板",null,(_,_)=>ShowApp());
+        menu.Items.Add("网站隐私检测",null,(_,_)=>{ShowApp();SiteClick(this,new());});
         menu.Items.Add("重新检测",null,async (_,_)=>{ShowApp();await Recheck();});
         menu.Items.Add("恢复原网络",null,async (_,_)=>{ShowApp();await Change(false);});
         menu.Items.Add("退出面板（保留网络设置）",null,(_,_)=>Quit(this,new()));
@@ -124,6 +125,7 @@ public partial class MainWindow : Window
         if(lifetime.IsCancellationRequested)return;
         Dispatcher.InvokeAsync(async ()=>{
             if(quitting || busy)return;
+            site?.NetworkChanged();
             int id=++generation;
             windowsOk=matched=false;ClearChrome();prevNetwork=-1;
             UpdateScreen();
@@ -355,6 +357,7 @@ public partial class MainWindow : Window
         TitleText.Text=title; Hint.Text=detail; Eyebrow.Text=tag; Dot.Fill=color;
         LockShape.Data=Geometry.Parse(ready?"M219,101 V88 C219,60 259,60 259,88 V101":"M219,101 V88 C219,60 259,60 259,87");
         ActionTitle.Text=action;
+        SiteButton.IsEnabled=!busy&&!chromeBusy;
         Primary.IsEnabled=!busy&&!chromeBusy&&!measuring;
         Stop.Visibility=active?Visibility.Visible:Visibility.Collapsed;
         Stop.IsEnabled=!busy;
@@ -369,6 +372,7 @@ public partial class MainWindow : Window
     async Task Change(bool enable)
     {
         if(busy||quitting||qa)return;
+        site?.NetworkChanged();
         ++generation;ClearChrome();measuring=false;busy=true;issue=null;
         working=enable?"正在开启全局保护":"正在恢复原网络";
         UpdateScreen();
@@ -495,6 +499,19 @@ public partial class MainWindow : Window
         }
         catch{OnLogin.IsChecked=false;SettingsInfo.Text="无法保存开机启动选项，请检查 Windows 启动应用。";}
     }
+    SiteWindow? site;
+    void SiteClick(object s,RoutedEventArgs e)
+    {
+        if(site!=null){site.Activate();return;}
+        if(busy||chromeBusy||quitting)return;
+        try
+        {
+            site=new SiteWindow(server){Owner=this};
+            site.ShowDialog();
+        }
+        catch {Alert("无法打开检测窗口。请检查 Windows 环境后重试。");}
+        finally {site=null;}
+    }
     void OpenSettings(object s,RoutedEventArgs e)
     {
         Overlay.Visibility=Visibility.Visible;CloseSettingsButton.Focus();
@@ -508,6 +525,7 @@ public partial class MainWindow : Window
     void Quit(object s,RoutedEventArgs e)
     {
         if(busy){SettingsInfo.Text="网络设置切换中，请稍候。";return;}
+        if(site!=null){site.Close();return;}
         quitting=true;Close();
     }
     void OnClosing(object? s,CancelEventArgs e)

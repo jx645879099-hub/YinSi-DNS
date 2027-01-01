@@ -46,6 +46,14 @@ Chrome 与使用系统 DNS 的程序
 3. 可以点「验证当前 Chrome」打开临时测试标签。不会另建浏览器资料，也不会修改账号或扩展。仅在线时重测，不要从历史记录刷新旧测试页。
 4. 需要换服务器时先「关闭保护」，再进入「设置 → 更换服务器」。
 
+## 网站隐私检测
+
+确认 Windows 查询已验证后，从面板右上角或托盘菜单进入。可输入公网主机名，或粘贴链接。粘贴时只保留主机名，不会将帖子路径、参数和片段放入浏览器请求。
+
+**检测本身会真实连接该主机，可能暴露站名。** 检测仅在本机保护可用时运行。先核对 Windows 随机回执，再从回环服务查询 HTTPS 记录。用支持调试管道的新版 Windows Chrome 和一次性空白资料再次核对一条随机回执，并请求目标主机默认 HTTPS 端口的 /robots.txt 响应头。禁止加载脚本、跟随跳转、子资源和下载。检测不会使用个人 Chrome 资料或打开 TCP 调试端口。
+
+浏览器报告本次 ECH 协商成功和网站公布 ECH 配置是两件事。没有取得有效证据时保留未知状态。结果只代表测试时该主机的单次连接，不保证日常浏览器、子域名、历史连接或其他程序使用 ECH。
+
 ## 恢复原网络
 
 **退出面板和重启电脑都会保留已启用的服务。** 同一网卡切换 Wi-Fi 后设置仍保留，其他 Windows 账号也会受影响。停止保护或卸载前，请点「关闭保护」或「设置 → 恢复原网络」。恢复后可能重新使用普通 DNS。
@@ -76,8 +84,10 @@ $p.ExitCode
 dotnet run -c Release --project Checks\AdapterProbe
 dotnet run -c Release --project Checks\RelayProbe
 dotnet run -c Release --project Checks\NetworkProbe
+dotnet run -c Release --project Checks\SiteProbe
+dotnet run -c Release --project Checks\SiteDnsProbe
 ```
 
-前两项默认通过模拟网卡、协议样例和临时本机端口进行检查，第三项只读网络与防火墙状态。完成配对后可给 RelayProbe 增加 `-- --live`，通过临时端口验证自己部署的端点。Windows 服务安装和网卡写入需要另行进行有管理员权限的集成测试。Go 测试在 Server 目录执行 `go test ./...`。
+后两项默认离线验证网址处理、DNS 报文和连接结果判读。前两项默认通过模拟网卡、协议样例和临时本机端口进行检查，第三项只读网络与防火墙状态。完成配对后可给 RelayProbe 增加 `-- --live`，通过临时端口验证自己部署的端点。Windows 服务安装和网卡写入需要另行进行有管理员权限的集成测试。Go 测试在 Server 目录执行 `go test ./...`。
 
 提交问题时请去掉域名、IP、配对码、完整路径、浏览记录和截图中的个人信息。不要提交本机配置、密钥或签发的证书。

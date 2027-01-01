@@ -10,7 +10,7 @@
     <RootNamespace>YinSi</RootNamespace>
     <ApplicationIcon>shield.ico</ApplicationIcon>
     <AssemblyTitle>隐私 · Windows 全局 DNS 保护</AssemblyTitle>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <StartupObject>YinSi.Entry</StartupObject>
     <DebugType>none</DebugType>
   </PropertyGroup>
