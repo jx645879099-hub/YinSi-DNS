@@ -146,8 +146,8 @@
  <StackPanel>
   <Grid><TextBlock Text="设置与保护范围" FontSize="22" FontWeight="Bold"/><Button Name="CloseSettingsButton" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" HorizontalAlignment="Right" Click="DismissSettings" AutomationProperties.Name="关闭设置"/></Grid>
   <TextBlock Text="使用习惯" Foreground="{StaticResource Teal}" FontWeight="Bold" Margin="0,19,0,4"/>
-  <CheckBox Name="OnLogin" Style="{StaticResource Switch}" Content="登录 Windows 后在托盘启动工具" Click="SavePrefs"/>
-  <CheckBox Name="AutoLaunch" Style="{StaticResource Switch}" Content="启动工具时尝试开启保护（可能需要授权）" Click="SavePrefs"/>
+  <CheckBox Name="OnLogin" Style="{StaticResource Switch}" Content="登录 Windows 后仅在托盘运行" Click="SavePrefs"/>
+  <CheckBox Name="AutoLaunch" Style="{StaticResource Switch}" Content="未开启保护时，启动工具尝试开启（需授权）" Click="SavePrefs"/>
   <CheckBox Name="Notify" Style="{StaticResource Switch}" Content="检测失败时发送桌面提醒" Click="SavePrefs"/>
   <Border Height="1" Background="#E4EDEE" Margin="0,11"/>
   <TextBlock Text="保护范围" Foreground="{StaticResource Teal}" FontWeight="Bold" Margin="0,4,0,7"/>
@@ -159,7 +159,7 @@
   <TextBlock Text="紧急恢复" Foreground="{StaticResource Teal}" FontWeight="Bold"/>
   <TextBlock Style="{StaticResource Small}" Margin="0,7,0,9" Text="私人服务故障、内网或登录页打不开时，可离线还原网卡 DNS 并移除本机服务。恢复后可能使用普通 DNS。"/>
   <StackPanel Orientation="Horizontal"><Button Content="恢复原网络" Background="#ECF3F4" Click="ResetClick" Padding="18,9"/><Button Name="PairButton" Click="PairClick" Padding="13,9" Content="更换服务器" Background="#E2F6F2" Margin="10,0,0,0"/><Button Content="退出面板" Click="Quit" Margin="12,0,0,0" Padding="18,9" BorderBrush="#D5E3E6"/></StackPanel>
-  <TextBlock Name="SettingsInfo" Margin="0,12,0,0" Style="{StaticResource Small}" Text="YinSi DNS 0.3    ·    退出面板只停止监测，不会恢复网络。"/>
+  <TextBlock Name="SettingsInfo" Margin="0,12,0,0" Style="{StaticResource Small}" Text="YinSi DNS 0.3.1    ·    退出面板只停止监测，不会恢复网络。"/>
  </StackPanel>
  </Border></Grid>
 </Border>

@@ -2,7 +2,7 @@
 
 **Windows 系统级加密 DNS 客户端与自建 DoH 服务。** 使用平常的 Chrome，保留登录和扩展。分别验证 Windows 与浏览器的测试查询有没有到达自己部署的服务器。网页、图片、视频和下载仍走原有网络。
 
-0.3 · Windows 11 · WPF / .NET 8 · Go · Linux / systemd · 中文界面 · 实验性版本
+0.3.1 · Windows 11 · WPF / .NET 8 · Go · Linux / systemd · 中文界面 · 实验性版本
 
 > **隐私边界**　保护的是域名查询。HTTPS 连接仍可能暴露站名，网络可以看到目标 IP、时间和流量。无法保证匿名、阻断所有明文查询或隐藏浏览记录。请仅在允许使用自选解析器的网络上启用。
 
@@ -45,6 +45,14 @@ Chrome 与使用系统 DNS 的程序
 2. 点「开启全局保护」并核对管理员提示。服务启动和双栈测试通过后才会切换当前网卡。等待「Windows 系统 DNS」显示「已验证」。
 3. 可以点「验证当前 Chrome」打开临时测试标签。不会另建浏览器资料，也不会修改账号或扩展。仅在线时重测，不要从历史记录刷新旧测试页。
 4. 需要换服务器时先「关闭保护」，再进入「设置 → 更换服务器」。
+
+## 登录后静默运行
+
+在「设置」里打开「登录 Windows 后仅在托盘运行」。登录时只启动托盘图标与连接监测。网络尚未就绪时会自动重试。重复的登录启动命令不会打开面板。
+
+- 点击托盘盾牌或双击程序可打开面板。点 × 或最小化会收回托盘。
+- 右键托盘选择「退出面板」可结束监测，不会停止已开启的 DNS 服务。
+- 已开启的服务随 Windows 启动，不需要勾选第二个「未开启保护时，启动工具尝试开启」选项。该选项仅用于尚未开启保护时申请授权。
 
 ## 网站隐私检测
 
@@ -114,5 +122,18 @@ dotnet run -c Release --project Checks\UpgradeProbe
 ```
 
 SiteProbe 与 SiteDnsProbe 默认离线验证网址处理、DNS 报文和连接结果判读。AdapterProbe 和 RelayProbe 默认通过模拟网卡、协议样例和临时本机端口进行检查，NetworkProbe 只读网络与防火墙状态。完成配对后可给 RelayProbe 增加 `-- --live`，通过临时端口验证自己部署的端点。Windows 服务安装和网卡写入需要另行进行有管理员权限的集成测试。Go 测试在 Server 目录执行 `go test ./...`。
+
+### 托盘启动测试
+
+在 Windows 上运行以下命令。测试使用独立的实例名，模拟登录未联网、网络恢复、第二次静默启动、手动唤起、收回托盘及退出。它不会修改开机启动项或网卡设置。已配对且正在保护时会执行连接检测。
+
+~~~powershell
+dotnet build .\Desktop\YinSi.csproj -c Release -p:TrayTest=true
+$test=(Resolve-Path .\Desktop\bin\Release\net8.0-windows\TrayProbe.exe).Path
+$work=(New-Item -ItemType Directory -Force -Path .\test-output\tray).FullName
+$proc=Start-Process -FilePath $test -ArgumentList '--tray' -WindowStyle Hidden -WorkingDirectory $work -PassThru -Wait
+Get-Content -LiteralPath (Join-Path $work 'tray-check.txt')
+if ($proc.ExitCode) { throw 'Tray test failed' }
+~~~
 
 提交问题时请去掉域名、IP、配对码、完整路径、浏览记录和截图中的个人信息。不要提交本机配置、密钥或签发的证书。

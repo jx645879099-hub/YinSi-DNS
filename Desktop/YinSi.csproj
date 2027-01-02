@@ -10,7 +10,10 @@
     <RootNamespace>YinSi</RootNamespace>
     <ApplicationIcon>shield.ico</ApplicationIcon>
     <AssemblyTitle>隐私 · Windows 全局 DNS 保护</AssemblyTitle>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
+    <FileVersion>0.3.1.0</FileVersion>
+    <!-- UI-only patch. Preserve the installed DNS service revision. -->
+    <AssemblyVersion>0.3.0.0</AssemblyVersion>
     <StartupObject>YinSi.Entry</StartupObject>
     <DebugType>none</DebugType>
   </PropertyGroup>
@@ -25,5 +28,12 @@
     <Using Remove="System.Drawing" />
     <EmbeddedResource Include="check.html" LogicalName="check.html" />
     <Resource Include="shield.ico" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(TrayTest)'=='true'">
+    <DefineConstants>$(DefineConstants);TRAY_TEST</DefineConstants>
+    <AssemblyName>TrayProbe</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TrayTest)'=='true'">
+    <Compile Include="../Checks/TrayProbe.cs" Link="TrayProbe.cs"/>
   </ItemGroup>
 </Project>

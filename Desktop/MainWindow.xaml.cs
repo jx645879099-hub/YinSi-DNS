@@ -9,14 +9,14 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using Forms=System.Windows.Forms;
 using Brush=System.Windows.Media.Brush;
 namespace YinSi;
 
 public partial class MainWindow : Window
 {
     readonly bool qa;
-    readonly bool background;
+    readonly TrayHost? host;
+    bool initialized;
     readonly Options options;
     Resolver? server;
     ProbeHistory history=new();
@@ -31,8 +31,6 @@ public partial class MainWindow : Window
     static readonly Brush neutralBg=Paint("#F0F4F6"),greenBg=Paint("#E3F6F0"),warnBg=Paint("#FFF2DD");
     static readonly Brush activeDot=Paint("#77F1CB"),idleDot=Paint("#98B4BE"),cautionDot=Paint("#FFCD84");
     static readonly Brush chartColor=Paint("#248E86");
-    Forms.NotifyIcon? tray;
-    System.Drawing.Icon? icon;
     BrowserCheck? check;
     bool online, busy, quitting, lanBusy, measuring, active, matched, windowsOk, verified, checkedChrome, chromeBusy;
     bool? custom;
@@ -41,18 +39,29 @@ public partial class MainWindow : Window
     string? issue;
     long baseBytes=-1,baseQueries,prevNetwork=-1,totalNetwork;
     int seconds;
-    long alertAt=-1000;
     DateTime verifiedAt;
-    internal MainWindow(bool qa,bool background)
+    internal MainWindow(TrayHost? host)
     {
-        this.qa=qa;
-        this.background=background;
+        this.host=host;
+        qa=host==null;
         InitializeComponent();
         var work=SystemParameters.WorkArea;
         var factor=Math.Min(1,Math.Min((work.Width-12)/1020,(work.Height-12)/748));
         MinWidth=0; MinHeight=0; Width=1020*factor; Height=748*factor;
-        if(qa || background){ShowInTaskbar=false;Opacity=0;ShowActivated=false;}
-        options=qa?new Options():Options.Load();
+        if(qa){ShowInTaskbar=false;Opacity=0;ShowActivated=false;}
+        options=host?.Options??new Options();
+        if(host!=null)
+        {
+            history=host.History;
+            clock=host.Clock;
+            totalNetwork=host.Traffic;
+            if(host.Baseline is {} baseline)
+            {
+                baseBytes=baseline.Bytes;
+                baseQueries=baseline.Queries;
+                counterBackup=baseline.Secondary;
+            }
+        }
         try{server=new Resolver();}catch{server=null;}
         Notify.IsChecked=options.Notify; AutoLaunch.IsChecked=options.EnableAtStart;
         try{ OnLogin.IsChecked=Options.Startup; }catch{OnLogin.IsEnabled=false;}
@@ -61,11 +70,12 @@ public partial class MainWindow : Window
 
     async void OnLoaded(object s, RoutedEventArgs e)
     {
+        if(initialized)return;
+        initialized=true;
         if(qa)
         {
             try
             {
-                InitializeTray(false);
                 prevNetwork=NetworkStatus.BytesTransferred();
 
                 await Task.WhenAll(RefreshNetwork(),Inspect(true));
@@ -97,15 +107,12 @@ public partial class MainWindow : Window
             catch(Exception err){File.WriteAllText("ui-failure.txt",err.GetType().Name);Application.Current.Shutdown(2);}
             return;
         }
-        InitializeTray();
         NetworkChange.NetworkAddressChanged+=NetworkChanged;
-        if(background){Hide();Opacity=1;ShowActivated=true;}
         prevNetwork=NetworkStatus.BytesTransferred();
         timer.Start();
         _=RefreshNetwork();
         await Inspect(true);
-        if(!active && options.EnableAtStart && online && !quitting)await Change(true);
-        else if(background && !active && options.EnableAtStart && !online)Alert("无法自动开启保护，请打开面板检查私人服务器。");
+        if(!active && options.EnableAtStart && online && !quitting && host!.TakeAutoStart())await Change(true);
     }
 
     void SnapshotUi(string id)
@@ -117,21 +124,9 @@ public partial class MainWindow : Window
         using var stream=File.Create("ui-"+id+".png");png.Save(stream);
     }
 
-    void InitializeTray(bool visible=true)
-    {
-        using var resource=Application.GetResourceStream(new Uri("pack://application:,,,/shield.ico")).Stream;
-        icon=new System.Drawing.Icon(resource,32,32);
-        tray=new Forms.NotifyIcon{Icon=icon,Text="隐私 · 全局 DNS 保护",Visible=visible};
-        var menu=new Forms.ContextMenuStrip();
-        menu.Items.Add("打开面板",null,(_,_)=>ShowApp());
-        menu.Items.Add("网站隐私检测",null,(_,_)=>{ShowApp();SiteClick(this,new());});
-        menu.Items.Add("重新检测",null,async (_,_)=>{ShowApp();await Recheck();});
-        menu.Items.Add("恢复原网络",null,async (_,_)=>{ShowApp();await Change(false);});
-        menu.Items.Add("退出面板（保留网络设置）",null,(_,_)=>Quit(this,new()));
-        tray.ContextMenuStrip=menu;
-        tray.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)ShowApp();};
-        tray.BalloonTipClicked+=(_,_)=>ShowApp();
-    }
+    internal void OpenSite()=>SiteClick(this,new());
+    internal Task Restore()=>Change(false);
+    internal void ExitPanel()=>Quit(this,new());
 
     void NetworkChanged(object? sender,EventArgs args)
     {
@@ -149,9 +144,7 @@ public partial class MainWindow : Window
     void Alert(string msg)
     {
         Foot.Text=msg;
-        if(!options.Notify || tray==null || clock.Elapsed.TotalSeconds-alertAt<30)return;
-        alertAt=(long)clock.Elapsed.TotalSeconds;
-        tray.ShowBalloonTip(6500,"隐私 · 连接提醒",msg,Forms.ToolTipIcon.Warning);
+        host?.Alert(msg);
     }
     void Tick(object? s,EventArgs e)
     {
@@ -274,7 +267,7 @@ public partial class MainWindow : Window
             }
             else{DnsTotal.Text="—";QueryCount.Text="统计暂不可用";}
             Chip(PrivateChip,PrivateValue,PrivateDetail,$"在线  {history.Millis} ms",
-                 snapshot.Secondary?"备用服务器  ·  加密自检通过":"主服务器  ·  加密自检通过",true);
+                snapshot.Secondary?"备用服务器  ·  加密自检通过":"主服务器  ·  加密自检通过",true);
             if(matched && (full || !windowsOk))
             {
                 bool answer=false;
@@ -428,7 +421,7 @@ public partial class MainWindow : Window
         Retry.IsEnabled=Primary.IsEnabled;
         RetryText.Text=measuring||busy?"正在检测":"重新检测";
         AboutBtn.Visibility=active?Visibility.Collapsed:Visibility.Visible;
-        if(tray!=null)tray.Text="隐私 · "+title;
+        host?.Status(title);
         Indicators();
     }
 
@@ -464,7 +457,7 @@ public partial class MainWindow : Window
             busy=false;matched=windowsOk=false;
             _=RefreshNetwork();
             await Inspect(true);
-            if(issue!=null && !quitting){ShowApp();Alert(issue);}
+            if(issue!=null && !quitting)Alert(issue);
             UpdateScreen();
         }
     }
@@ -576,7 +569,7 @@ public partial class MainWindow : Window
         catch {issue="配对失败。请检查本地目录的访问权限和服务器配置。";}
         finally {busy=false;await Inspect(true);}
     }
-    async Task Recheck()
+    internal async Task Recheck()
     {
         if(busy||quitting||chromeBusy)return;
         issue=null;
@@ -622,8 +615,21 @@ public partial class MainWindow : Window
     void DismissSettings(object s,RoutedEventArgs e){Overlay.Visibility=Visibility.Collapsed;Primary.Focus();}
     void KeyDownHandler(object s,KeyEventArgs e){if(e.Key==Key.Escape)DismissSettings(s,e);}
     void Minimize(object s,RoutedEventArgs e)=>WindowState=WindowState.Minimized;
-    void OnStateChanged(object? s, EventArgs e){if(WindowState==WindowState.Minimized && tray!=null){Hide();ShowInTaskbar=false;}}
-    public void ShowApp(){Opacity=1;ShowInTaskbar=true;Show();WindowState=WindowState.Normal;Activate();}
+    void OnStateChanged(object? s, EventArgs e)
+    {
+        if(WindowState==WindowState.Minimized && !qa && !quitting)Hide();
+    }
+    internal void ShowApp()
+    {
+        if(quitting)return;
+        if(site!=null){site.Activate();return;}
+        if(!IsEnabled)return;
+        if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+        if(!IsVisible)Show();
+#if !TRAY_TEST
+        Activate();
+#endif
+    }
     void Dismiss(object s,RoutedEventArgs e)=>Close();
     void Quit(object s,RoutedEventArgs e)
     {
@@ -633,16 +639,14 @@ public partial class MainWindow : Window
     }
     void OnClosing(object? s,CancelEventArgs e)
     {
-        if(!qa && !quitting && (active||busy||chromeBusy))
+        if(!qa && !quitting && !Dispatcher.HasShutdownStarted)
         {
-            e.Cancel=true;Hide();ShowInTaskbar=false;return;
+            e.Cancel=true;Hide();return;
         }
         quitting=true;
         timer.Stop();
         NetworkChange.NetworkAddressChanged-=NetworkChanged;
         lifetime.Cancel();ClearChrome();
         server?.Dispose();
-        if(tray!=null){tray.Visible=false;tray.ContextMenuStrip?.Dispose();tray.Dispose();}
-        icon?.Dispose();
     }
 }
